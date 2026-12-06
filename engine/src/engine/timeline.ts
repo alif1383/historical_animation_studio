@@ -1,12 +1,14 @@
 import { TOKENS } from '../theme/tokens';
 import { applyEasing, ClockState, evaluateClock } from './clock';
 import type {
+  ArmPose,
   BubbleStyle,
   BubbleTailDirection,
   CameraKeyframe,
   CharacterExpression,
   CharacterState,
   EasingKind,
+  FacingAngle,
   NodeKeyframe,
   SceneDefinition,
   SceneNode,
@@ -33,6 +35,11 @@ export interface EvaluatedNodeState {
   visible: boolean;
   state?: CharacterState;
   expression?: CharacterExpression;
+  facingAngle?: FacingAngle;
+  armPose?: ArmPose;
+  leftArmPose?: ArmPose;
+  rightArmPose?: ArmPose;
+  headTilt?: number;
   isSpeaking?: boolean;
   speechText?: string;
   speechStyle?: 'speech' | 'thought';
@@ -215,6 +222,7 @@ const NODE_NUMERIC_KEYS: ReadonlyArray<keyof NodeKeyframe> = [
   'rotate',
   'scale',
   'opacity',
+  'headTilt',
   'centerLat',
   'centerLon',
   'zoom',
@@ -251,6 +259,21 @@ function evaluateSingleNode(
   const expression =
     combined.expression ??
     (node.type === 'character' ? node.expression : undefined);
+  const facingAngle =
+    combined.facingAngle ??
+    (node.type === 'character' ? node.facingAngle : undefined);
+  const armPose =
+    combined.armPose ??
+    (node.type === 'character' ? node.armPose : undefined);
+  const leftArmPose =
+    combined.leftArmPose ??
+    (node.type === 'character' ? node.leftArmPose : undefined);
+  const rightArmPose =
+    combined.rightArmPose ??
+    (node.type === 'character' ? node.rightArmPose : undefined);
+  const headTilt =
+    combined.headTilt ??
+    (node.type === 'character' ? node.headTilt : undefined);
   const speechText =
     combined.speechText !== undefined
       ? combined.speechText
@@ -303,6 +326,11 @@ function evaluateSingleNode(
     visible,
     state,
     expression,
+    facingAngle,
+    armPose,
+    leftArmPose,
+    rightArmPose,
+    headTilt,
     isSpeaking,
     speechText,
     speechStyle,

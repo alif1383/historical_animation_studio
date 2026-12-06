@@ -7,24 +7,33 @@ import {
   svgEl,
   svgTransform,
 } from '../../engine/svgUtils';
+import type { ArmPose, CharacterExpression, FacingAngle } from '../../engine/schema';
 import type { CharacterRenderOptions } from './types';
 import {
+  getFacingMetrics,
   renderOverSimplifiedHead,
   renderOverSimplifiedTorso,
   renderStickArms,
   resolveMouthFrameIndex,
 } from './shared';
 
+interface SoldierInstanceOverrides {
+  facingAngle?: FacingAngle;
+  expression?: CharacterExpression;
+  armPose?: ArmPose;
+  rifleFront?: boolean;
+}
+
 function renderSingleSoldier(
   options: CharacterRenderOptions,
   offsetX: number,
   offsetY: number,
   localScale: number,
-  indexOffset: number
+  indexOffset: number,
+  overrides: SoldierInstanceOverrides = {}
 ): string {
   const {
     state,
-    expression = 'neutral',
     frameIndex = 0,
     fps = TOKENS.timing.fps,
     flagCode,
@@ -34,8 +43,14 @@ function renderSingleSoldier(
     mustache = false,
     hairStyle = 'short',
     hairColor = TOKENS.colors.hairDark,
+    headTilt = 0,
     isSpeaking = false,
   } = options;
+
+  const expression = overrides.expression ?? options.expression ?? 'neutral';
+  const facingAngle = overrides.facingAngle ?? options.facingAngle ?? 'front';
+  const armPose = overrides.armPose ?? options.armPose;
+  const facing = getFacingMetrics(facingAngle);
 
   const mouthFrameIndex = resolveMouthFrameIndex(
     options.mouthFrameIndex,
@@ -44,7 +59,7 @@ function renderSingleSoldier(
   );
 
   const timeSec = frameIndex / Math.max(1, fps);
-  const isMarching = state === 'marching';
+  const isMarching = state === 'marching' || armPose === 'running_pump';
   const walkBob = isMarching
     ? Math.abs(oscillate(timeSec, 0.55, 2.8, indexOffset * 0.14))
     : 0;
@@ -58,17 +73,19 @@ function renderSingleSoldier(
   const shadow = svgEl('ellipse', {
     cx: 0,
     cy: 2,
-    rx: 19,
+    rx: round2(19 * facing.torsoWidthScale),
     ry: 5,
     fill: '#000000',
     opacity: 0.2,
   });
 
-  // Legs + boots
+  // Legs + boots adapted to facing angle
+  const legSpread = facing.isSide ? 4.5 : 7;
+  const bootOffsetX = facing.dir < 0 ? -6.5 : -4.5;
   const legs = svgEl('g', { 'data-part': 'soldier-legs' }, [
     svgEl(
       'g',
-      { transform: svgTransform({ x: -7, y: -22, rotate: legSwing }) },
+      { transform: svgTransform({ x: -legSpread, y: -22, rotate: legSwing }) },
       [
         svgEl('rect', {
           x: -4,
@@ -80,7 +97,7 @@ function renderSingleSoldier(
           ...inkStrokeAttrs({ strokeWidth: 2.2 }),
         }),
         svgEl('rect', {
-          x: -4.5,
+          x: bootOffsetX,
           y: 16,
           width: 11,
           height: 6,
@@ -92,7 +109,7 @@ function renderSingleSoldier(
     ),
     svgEl(
       'g',
-      { transform: svgTransform({ x: 7, y: -22, rotate: -legSwing }) },
+      { transform: svgTransform({ x: legSpread, y: -22, rotate: -legSwing }) },
       [
         svgEl('rect', {
           x: -4,
@@ -104,7 +121,7 @@ function renderSingleSoldier(
           ...inkStrokeAttrs({ strokeWidth: 2.2 }),
         }),
         svgEl('rect', {
-          x: -4.5,
+          x: bootOffsetX,
           y: 16,
           width: 11,
           height: 6,
@@ -116,17 +133,36 @@ function renderSingleSoldier(
     ),
   ]);
 
-  // Rifle with bayonet slung diagonally or held at ready
-  const rifleAngle = state === 'pointing' ? -24 : isMarching ? -14 : -8;
+  // Rifle with bayonet — held diagonally across torso when holding_rifle / squad, or slung on shoulder
+  const holdRifleFront =
+    overrides.rifleFront ||
+    armPose === 'holding_rifle' ||
+    options.leftArmPose === 'holding_rifle' ||
+    options.rightArmPose === 'holding_rifle';
+
+  const rifleAngle = holdRifleFront
+    ? facing.dir < 0
+      ? 36
+      : -36
+    : state === 'pointing'
+    ? -24
+    : isMarching
+    ? -14
+    : -8;
+
+  const rifleTransform = holdRifleFront
+    ? svgTransform({ x: facing.dir < 0 ? -4 : 4, y: -42, rotate: rifleAngle })
+    : svgTransform({ x: 14 * facing.torsoWidthScale, y: -36, rotate: rifleAngle });
+
   const rifle = svgEl(
     'g',
     {
       'data-part': 'rifle',
-      transform: svgTransform({ x: 14, y: -36, rotate: rifleAngle }),
+      transform: rifleTransform,
     },
     [
       // Wooden stock & fore-end
-      inkPath('M -3 16 L 1 -28 L 5 -28 L 3 16 Z', woodDark, {
+      inkPath('M -3 18 L 1 -28 L 5 -28 L 3 18 Z', woodDark, {
         strokeWidth: 1.8,
       }),
       // Steel barrel
@@ -134,13 +170,13 @@ function renderSingleSoldier(
         x1: 3,
         y1: -28,
         x2: 5,
-        y2: -48,
+        y2: -50,
         stroke: cabinetGrey,
         'stroke-width': 2.6,
         'stroke-linecap': 'round',
       }),
       // Bayonet blade
-      inkPath('M 4.5 -46 L 6 -60 L 8.5 -46 Z', '#CBD5E1', {
+      inkPath('M 4.5 -48 L 6 -62 L 8.5 -48 Z', '#CBD5E1', {
         strokeWidth: 1.4,
       }),
     ]
@@ -156,23 +192,32 @@ function renderSingleSoldier(
     belt: true,
     buttons: true,
     shoulderFlagCode: flagCode,
+    facingAngle,
   });
 
-  // Stick arms
-  const arms = renderStickArms({
+  // Expressive curved Bezier arms
+  const armOpts = {
     state,
+    armPose,
+    leftArmPose: options.leftArmPose,
+    rightArmPose: options.rightArmPose,
+    facingAngle,
     frameIndex: frameIndex + indexOffset * 4,
     fps,
     shoulderY: -57,
     halfWidth: 17,
-  });
+  };
+  const backArms = renderStickArms({ ...armOpts, layer: 'back' });
+  const frontArms = renderStickArms({ ...armOpts, layer: 'front' });
 
-  // Circular peach gradient head + historical helmet
+  // Circular peach gradient head + historical helmet + headTilt
   const head = renderOverSimplifiedHead({
     cx: 0,
     cy: -84,
     radius: 21,
     expression,
+    facingAngle,
+    headTilt,
     isSpeaking: isSpeaking && indexOffset === 0,
     mouthFrameIndex,
     frameIndex: frameIndex + indexOffset * 7,
@@ -186,22 +231,30 @@ function renderSingleSoldier(
     helmetColor: uniformColor,
   });
 
+  const layerOrder = holdRifleFront
+    ? [shadow, legs, torso, rifle, backArms, head, frontArms]
+    : [shadow, legs, rifle, torso, backArms, head, frontArms];
+
   return svgEl(
     'g',
     {
       'data-part': 'soldier-unit',
+      'data-facing': facingAngle,
+      'data-expression': expression,
       transform: svgTransform({
         x: offsetX,
         y: round2(offsetY - walkBob),
         scale: localScale,
       }),
     },
-    [shadow, legs, rifle, torso, arms, head]
+    layerOrder
   );
 }
 
 /**
  * Renders 1..3 side-by-side OverSimplified / MapLore historical soldiers (`'soldier'`).
+ * When `squadCount === 3`, stages the trio with distinct multi-angle orientations,
+ * angry/determined/worried expressions, and angled crossed rifles held across their torsos.
  */
 export function renderHistoricalSoldier(
   options: CharacterRenderOptions
@@ -222,13 +275,46 @@ export function renderHistoricalSoldier(
 
   const units: string[] = [];
   if (count === 2) {
-    units.push(renderSingleSoldier(options, -24, -4, 0.94, 1));
-    units.push(renderSingleSoldier(options, 22, 0, 1, 0));
+    units.push(
+      renderSingleSoldier(options, -24, -4, 0.94, 1, {
+        facingAngle: options.facingAngle ?? 'three_quarter_right',
+        armPose: options.armPose ?? 'holding_rifle',
+        rifleFront: true,
+      })
+    );
+    units.push(
+      renderSingleSoldier(options, 22, 0, 1, 0, {
+        facingAngle: options.facingAngle ?? 'three_quarter_left',
+        armPose: options.armPose ?? 'holding_rifle',
+        rifleFront: true,
+      })
+    );
   } else {
-    // 3 side-by-side soldiers with subtle V-depth staging (back flanks, center forward)
-    units.push(renderSingleSoldier(options, -42, -8, 0.92, 1));
-    units.push(renderSingleSoldier(options, 42, -8, 0.92, 2));
-    units.push(renderSingleSoldier(options, 0, 0, 1, 0));
+    // 3 side-by-side soldiers with distinct multi-angle staging & crossed front rifles
+    units.push(
+      renderSingleSoldier(options, -44, -6, 0.94, 1, {
+        facingAngle: 'three_quarter_right',
+        expression: 'angry',
+        armPose: options.armPose ?? 'holding_rifle',
+        rifleFront: true,
+      })
+    );
+    units.push(
+      renderSingleSoldier(options, 44, -6, 0.94, 2, {
+        facingAngle: 'three_quarter_left',
+        expression: 'worried',
+        armPose: options.armPose ?? 'holding_rifle',
+        rifleFront: true,
+      })
+    );
+    units.push(
+      renderSingleSoldier(options, 0, 0, 1, 0, {
+        facingAngle: options.facingAngle ?? 'front',
+        expression: options.expression ?? 'determined',
+        armPose: options.armPose ?? 'holding_rifle',
+        rifleFront: true,
+      })
+    );
   }
 
   return svgEl(

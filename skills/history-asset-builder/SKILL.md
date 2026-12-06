@@ -43,25 +43,25 @@ Before authoring a new custom asset, check whether an existing parameterized rig
 - `renderFlag(code, options?: FlagRenderOptions)` supports `'rect'`, `'circle'` (lapel pins / roundels), and `'shield'` (helmet & shoulder patches).
 - `renderWallFlagpole(code, options?: WallFlagpoleOptions)` renders an angled brass-finial wall pole flag for war rooms and treaty halls.
 
-### 2.2 Characters (`src/assets/characters/` — 4 Parameterized Rigs)
+### 2.2 Characters (`src/assets/characters/` — 4 Parameterized Multi-Angle Rigs)
 | `CharacterKind` | File | Key Options & Features |
 |---|---|---|
-| `'soldier'` | `historicalSoldier.ts` | Configurable `uniformColor`, `helmetStyle` (`brodie`, `stahlhelm`, `polish_wz31`, `campaign`, `none`), helmet & shoulder `flagCode` patches, rifle/bayonet, `squadCount` (`1..3` side-by-side soldiers). |
-| `'officer'` | `historicalOfficer.ts` | Suit/tunic with `tieColor`, lapel `flagCode` pin, `glasses`, `hairStyle`, `hairColor`, `mustache`, gesturing stick arms, optional held telegram (`holding_paper`) or pointer (`pointing`). |
-| `'leader'` | `historicalLeader.ts` | `peaked_cap`, `top_hat`, `crown`, or hair; frock coat/uniform; ceremonial sash & medals. |
+| `'soldier'` | `historicalSoldier.ts` | Configurable `uniformColor`, `helmetStyle` (`brodie`, `stahlhelm`, `polish_wz31`, `campaign`, `none`), side-shifted helmet & shoulder `flagCode` patches, angled crossed rifles, `squadCount` (`1..3` with distinct multi-angle staging `'three_quarter_right'` / `'front'` / `'three_quarter_left'`), `facingAngle`, `armPose`/`leftArmPose`/`rightArmPose`, `headTilt`. |
+| `'officer'` | `historicalOfficer.ts` | Tailored tunic/suit with lapel collar, breast pockets, buttons, `tieColor`, lapel `flagCode` pin, `glasses`, `mustache`, `hairStyle`, `hairColor`, `facingAngle` (5 angles), curved Bezier `armPose`/`leftArmPose`/`rightArmPose` (14 poses), `headTilt`, optional telegram (`holding_paper`) or pointer (`pointing`). |
+| `'leader'` | `historicalLeader.ts` | `peaked_cap`, `top_hat`, `crown`, or hair; frock coat/uniform; ceremonial sash & medals; `facingAngle`, `armPose`/`leftArmPose`/`rightArmPose`, `headTilt`. |
 | `'crowd_formation'` | `crowdFormation.ts` | Perspective rows of soldiers (`squadCount`) plus optional tiny `comparisonSoldier` with ground shadow for troop-scale infographics (e.g., `28,000` vs `40,000`). |
 
 **Shared Character Primitives (`src/assets/characters/shared.ts`)**:
-- `renderOverSimplifiedTorso(...)` — Crisp shaded rectangular torso with dark `#1C1B18` outline.
-- `renderOverSimplifiedHead(...)` — Circular peach gradient head (`skinPeach` → `skinShadow`), blinking eyes (`isBlinkFrame` at 30 FPS), expression brows/eyes (`7` expressions), and stepped **8 FPS speaking mouth** (`resolveMouthFrameIndex` + `isSpeaking`).
-- `renderStickArms(...)` — Clean articulated stick arms for `idle`, `talking`, `pointing`, `marching`, `saluting`, `holding_paper`.
-- `renderSpeechBubble(opts: SpeechBubbleOptions)` & `renderAnnotation(node: Partial<AnnotationNode>)` — Clean white rounded speech bubbles and thought clouds (`anchorAtTailTip: true`).
+- `renderOverSimplifiedTorso(...)` — Crisp shaded rectangular torso with dark `#1C1B18` outline and multi-angle collar/button/pocket/pin perspective offsets (`facingAngle`).
+- `renderOverSimplifiedHead(...)` — Circular peach gradient head (`skinPeach` → `skinShadow`) rotating around neck pivot (`headTilt`), 5-angle facial perspective (`front`, `three_quarter_right`, `three_quarter_left`, `side_right`, `side_left`), blinking eyes (`isBlinkFrame` at 30 FPS), **14 vivid expressions** (brows, eye shapes, pupils, comic sweatdrops, mouths including `squint_suspicious`, `deadpan_squint`, `skeptical`, `panic`, `awkward_sweat`, `excited`, `facepalm_groan`), and stepped **8 FPS speaking mouth** (`resolveMouthFrameIndex` + `isSpeaking`).
+- `renderStickArms(...)` — Expressive curved quadratic/cubic Bezier arm paths supporting **14 `ArmPose` values** (`relaxed`, `relaxed_out`, `head_scratch`, `chin_think`, `hands_on_hips`, `pointing_up`, `pointing_forward`, `frantic_wave`, `holding_paper`, `holding_rifle`, `salute`, `facepalm`, `shrug`, `running_pump`) with independent `leftArmPose` / `rightArmPose` overrides.
+- `renderSpeechBubble(opts: SpeechBubbleOptions)` & `renderAnnotation(node: Partial<AnnotationNode>)` — Clean white rounded speech bubbles and thought clouds (`anchorAtTailTip: true`, automatically edge-clamped inside `540×960` by `renderer.ts`).
 
 ### 2.3 Backdrops (`src/assets/backdrops/` — 540×960 Vector Stages)
 | `BackdropKind` | File | Description |
 |---|---|---|
 | `'wooden_barracks'` | `woodenBarracks.ts` | A-frame wooden planks, floor grid, and small dark-blue night window with optional crescent moon (`showMoon`). |
-| `'war_room_office'` | `warRoomOffice.ts` | Sage-green wall with wainscoting, wooden floorboards, twin grey filing cabinets, green Morse-code chalkboard (`wallLabel`), hanging wax envelopes (`showEnvelopes`), and wall flag (`wallFlagCode`). |
+| `'war_room_office'` | `warRoomOffice.ts` | Sage-green wall with wainscoting, wooden floorboards, twin 4-drawer grey filing cabinets grouped side-by-side on the right wall, upper-left Morse-code chalkboard (`wallLabel`), hanging wax envelopes (`showEnvelopes`), and far-right wall flag (`wallFlagCode`), keeping generous foreground room for hero-scale characters. |
 | `'infographic_backdrop'` | `infographicBackdrop.ts` | Crisp white/studio graphic stage for troop counts, scale comparisons, and stat callouts. |
 | `'diplomatic_hall'` | `diplomaticHall.ts` | Wood-paneled treaty room with framed map, treaty table, and optional wall flag (`wallFlagCode`). |
 | `'solid'` | `backdrops/index.ts` | Clean full-stage color fill (`primaryColor`). |
@@ -84,15 +84,17 @@ When adding a new custom character, backdrop, or prop:
 1. **SVG Utility Builders (`src/engine/svgUtils.ts`)**:
    - Use `svgEl(tag, attrs, children)`, `inkPath(d, fill, options)`, `inkStrokeAttrs(options)`, and `svgTransform(opts)`.
    - Never use `crayonPath` or `#crayon-stroke` (they do not exist in this engine).
-2. **Canonical `+X` Forward Facing**:
-   - Design every directional character/vehicle with `flipX: false` facing **RIGHT (`+X`)**; `flipX: true` mirrors horizontally to face **LEFT (`-X`)**.
-3. **Stepped 8 FPS Speaking Mouth Sync**:
-   - Any speaking character rig MUST accept `isSpeaking?: boolean` and `mouthFrameIndex?: number`, cycling closed/half-open/open mouth shapes across `mouthFrameIndex` (`8 FPS`) while `isSpeaking` is true (or `state === 'talking'`), and resting closed when silent.
-4. **Head-Top Speech Bubble Anchors (`CHARACTER_SPEECH_ANCHORS`)**:
+2. **Mandatory Multi-Angle Character Modeling (`facingAngle`) & `+X` Canonical Facing**:
+   - Support all 5 `FacingAngle` perspectives (`'front'`, `'three_quarter_right'`, `'three_quarter_left'`, `'side_right'`, `'side_left'`) by shifting eyes, brows, glasses, mustache, mouth, hair volume, helmet patches, and torso lapel/button details cleanly—plus `flipX: false` facing **RIGHT (`+X`)** and `flipX: true` mirroring **LEFT (`-X`)**.
+3. **Expressive Curved Bezier Arm Poses & Vivid Facial Emotions**:
+   - Never draw only plain straight up/down sticks. Model arms as expressive curved quadratic/cubic Bezier paths supporting `armPose`, `leftArmPose`, and `rightArmPose` across all 14 poses (`relaxed`, `relaxed_out`, `head_scratch`, `chin_think`, `hands_on_hips`, `pointing_up`, `pointing_forward`, `frantic_wave`, `holding_paper`, `holding_rifle`, `salute`, `facepalm`, `shrug`, `running_pump`).
+   - Implement expressive eyebrows, eye shapes, pupils, comic sweatdrops, neck-pivot `headTilt`, and mouth shapes across all 14 `CharacterExpression` emotions (`neutral`..`facepalm_groan`).
+4. **Stepped 8 FPS Speaking Mouth Sync**:
+   - Any speaking character rig MUST accept `isSpeaking?: boolean` and `mouthFrameIndex?: number`, cycling closed/half-open/open mouth shapes across `mouthFrameIndex` (`8 FPS`) while `isSpeaking` is true (or `state === 'talking'`), across all 5 `facingAngle` views and all 14 expressions, resting closed when silent.
+5. **Head-Top Speech Bubble Anchors (`CHARACTER_SPEECH_ANCHORS`)**:
    - Register every `CharacterKind` in `CHARACTER_SPEECH_ANCHORS` (`src/assets/characters/index.ts`) and handle tall hats/helmets in `getCharacterSpeechAnchor(...)` so `speechText` bubbles sit directly above the character's head without overlapping hats or flipping text.
-5. **Proportional Scale on `540×960`**:
-   - Design characters around ground-feet origin `(0, 0)` spanning roughly `~110–140px` local height (`~150–190px` rendered height on `540×960` at `scale: 1.2–1.4`).
-   - Size desks/tables waist-high, filing cabinets & doorways taller than characters, and map overlays legible without obscuring city labels.
+6. **Hero-Scale Proportions on `540×960`**:
+   - Design characters around ground-feet origin `(0, 0)` spanning `~130–145px` local height so foreground heroes render at **`38%–48%` of stage height (`~360–460px` tall at `scale: 2.8–3.3`)**, reaching ~3/4 the height of 4-drawer filing cabinets, and foreground 3-soldier squads render at `36%–45%` height (`scale: 2.5–3.0`) spanning `75%–88%` of stage width. Keep desks waist-high and cabinets placed cleanly along side/rear walls so foreground actors stay unobstructed.
 
 ---
 

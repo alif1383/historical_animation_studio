@@ -1,7 +1,9 @@
 import type {
+  ArmPose,
   CharacterExpression,
   CharacterKind,
   CharacterState,
+  FacingAngle,
   HelmetStyle,
 } from '../../engine/schema';
 import type { ColorToken } from '../../theme/tokens';
@@ -10,6 +12,16 @@ export interface CharacterRenderOptions {
   kind: CharacterKind;
   state: CharacterState;
   expression?: CharacterExpression;
+  /** Character torso/head facing direction */
+  facingAngle?: FacingAngle;
+  /** Symmetric arm pose override */
+  armPose?: ArmPose;
+  /** Independent left arm pose override */
+  leftArmPose?: ArmPose;
+  /** Independent right arm pose override */
+  rightArmPose?: ArmPose;
+  /** Head tilt angle in degrees around neck pivot */
+  headTilt?: number;
   /** 30 FPS frame index used for eye blinks & walk/idle subtle motion */
   frameIndex?: number;
   /** Stepped 8 FPS mouth animation frame index */

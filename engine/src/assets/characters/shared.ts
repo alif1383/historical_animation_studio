@@ -10,8 +10,10 @@ import {
 } from '../../engine/svgUtils';
 import type {
   AnnotationNode,
+  ArmPose,
   CharacterExpression,
   CharacterState,
+  FacingAngle,
   HelmetStyle,
 } from '../../engine/schema';
 import { renderFlag } from '../flags';
@@ -37,6 +39,66 @@ export function resolveMouthFrameIndex(
   );
 }
 
+export interface FacingMetrics {
+  angle: FacingAngle;
+  isSide: boolean;
+  isThreeQuarter: boolean;
+  dir: -1 | 0 | 1;
+  shiftX: number;
+  torsoWidthScale: number;
+}
+
+export function getFacingMetrics(facingAngle: FacingAngle = 'front'): FacingMetrics {
+  switch (facingAngle) {
+    case 'three_quarter_right':
+      return {
+        angle: facingAngle,
+        isSide: false,
+        isThreeQuarter: true,
+        dir: 1,
+        shiftX: 5.5,
+        torsoWidthScale: 0.96,
+      };
+    case 'three_quarter_left':
+      return {
+        angle: facingAngle,
+        isSide: false,
+        isThreeQuarter: true,
+        dir: -1,
+        shiftX: -5.5,
+        torsoWidthScale: 0.96,
+      };
+    case 'side_right':
+      return {
+        angle: facingAngle,
+        isSide: true,
+        isThreeQuarter: false,
+        dir: 1,
+        shiftX: 10.5,
+        torsoWidthScale: 0.78,
+      };
+    case 'side_left':
+      return {
+        angle: facingAngle,
+        isSide: true,
+        isThreeQuarter: false,
+        dir: -1,
+        shiftX: -10.5,
+        torsoWidthScale: 0.78,
+      };
+    case 'front':
+    default:
+      return {
+        angle: 'front',
+        isSide: false,
+        isThreeQuarter: false,
+        dir: 0,
+        shiftX: 0,
+        torsoWidthScale: 1,
+      };
+  }
+}
+
 export interface TorsoOptions {
   x?: number;
   y?: number;
@@ -47,16 +109,20 @@ export interface TorsoOptions {
   belt?: boolean;
   beltColor?: string;
   buttons?: boolean;
+  pockets?: boolean;
+  lapels?: boolean;
   shoulderFlagCode?: string;
   lapelFlagCode?: string;
   tieColor?: string;
   sashColor?: string;
   medals?: boolean;
+  facingAngle?: FacingAngle;
   extraChildren?: string[];
 }
 
 /**
- * Renders a clean OverSimplified / MapLore rectangular shaded torso with crisp `#1C1B18` outline.
+ * Renders a clean OverSimplified / MapLore rectangular shaded torso with crisp `#1C1B18` outline,
+ * supporting 5 `facingAngle` orientations, tailored lapels, breast pockets, buttons, and flag badges.
  * Origin `(x, y)` is the bottom-center waist of the torso.
  */
 export function renderOverSimplifiedTorso(opts: TorsoOptions): string {
@@ -70,42 +136,54 @@ export function renderOverSimplifiedTorso(opts: TorsoOptions): string {
     belt = false,
     beltColor = '#3A2B1D',
     buttons = false,
+    pockets = false,
+    lapels = false,
     shoulderFlagCode,
     lapelFlagCode,
     tieColor,
     sashColor,
     medals = false,
+    facingAngle = 'front',
     extraChildren = [],
   } = opts;
 
-  const { inkOutline, pureWhite, statYellow } = TOKENS.colors;
-  const halfW = round2(width / 2);
+  const facing = getFacingMetrics(facingAngle);
+  const w = round2(width * facing.torsoWidthScale);
+  const halfW = round2(w / 2);
   const topY = round2(-height);
-  const shadeW = round2(width * 0.28);
+  const shadeW = round2(w * 0.28);
+  const centerShift = round2(facing.dir * (facing.isSide ? 7.5 : 4.5));
+
+  const { inkOutline, pureWhite, statYellow } = TOKENS.colors;
+
+  // Shade the back-facing edge so 3/4 and profile torsos read with crisp volume
+  const shadeOnLeft = facing.dir > 0;
+  const shadeX = shadeOnLeft ? -halfW : round2(halfW - shadeW);
+  const highlightX = shadeOnLeft ? round2(halfW - 7) : round2(-halfW + 3);
 
   const parts: string[] = [
     // Base torso fill
     svgEl('rect', {
       x: -halfW,
       y: topY,
-      width,
+      width: w,
       height,
       rx,
       fill: color,
     }),
-    // Right-side flat vector shading panel
+    // Flat vector shading panel
     svgEl('rect', {
-      x: round2(halfW - shadeW),
+      x: shadeX,
       y: topY,
       width: shadeW,
       height,
       rx: Math.min(rx, 4),
       fill: '#000000',
-      opacity: 0.14,
+      opacity: 0.15,
     }),
-    // Subtle top-left highlight strip
+    // Subtle highlight strip
     svgEl('rect', {
-      x: round2(-halfW + 3),
+      x: highlightX,
       y: round2(topY + 3),
       width: 4,
       height: round2(height - 6),
@@ -115,26 +193,130 @@ export function renderOverSimplifiedTorso(opts: TorsoOptions): string {
     }),
   ];
 
-  // Suit / uniform collar & tie
+  // Suit / uniform collar, lapels & tie
   if (tieColor) {
+    const cxCollar = centerShift;
+    const collarSpread = facing.isSide ? 5.5 : 8;
     parts.push(
       svgEl('polygon', {
-        points: `-8,${topY} 8,${topY} 0,${round2(topY + 14)}`,
+        points: `${round2(cxCollar - collarSpread)},${topY} ${round2(
+          cxCollar + collarSpread
+        )},${topY} ${cxCollar},${round2(topY + 14)}`,
         fill: pureWhite,
         stroke: inkOutline,
         'stroke-width': 1.4,
         'stroke-linejoin': 'round',
       }),
       svgEl('polygon', {
-        points: `-3,${round2(topY + 3)} 3,${round2(topY + 3)} 4,${round2(
-          topY + 26
-        )} 0,${round2(topY + 31)} -4,${round2(topY + 26)}`,
+        points: `${round2(cxCollar - 2.8)},${round2(topY + 3)} ${round2(
+          cxCollar + 2.8
+        )},${round2(topY + 3)} ${round2(cxCollar + 3.6)},${round2(
+          topY + 25
+        )} ${cxCollar},${round2(topY + 30)} ${round2(cxCollar - 3.6)},${round2(
+          topY + 25
+        )}`,
         fill: tieColor,
         stroke: inkOutline,
         'stroke-width': 1.3,
         'stroke-linejoin': 'round',
       })
     );
+    if (lapels) {
+      parts.push(
+        svgEl('path', {
+          d: `M ${round2(cxCollar - collarSpread)} ${topY} L ${round2(
+            cxCollar - collarSpread - 4
+          )} ${round2(topY + 12)} L ${round2(cxCollar - 2)} ${round2(
+            topY + 17
+          )}`,
+          fill: 'none',
+          stroke: inkOutline,
+          'stroke-width': 1.4,
+          'stroke-linejoin': 'round',
+        }),
+        svgEl('path', {
+          d: `M ${round2(cxCollar + collarSpread)} ${topY} L ${round2(
+            cxCollar + collarSpread + 4
+          )} ${round2(topY + 12)} L ${round2(cxCollar + 2)} ${round2(
+            topY + 17
+          )}`,
+          fill: 'none',
+          stroke: inkOutline,
+          'stroke-width': 1.4,
+          'stroke-linejoin': 'round',
+        })
+      );
+    }
+  }
+
+  // Breast pockets with buttoned flaps
+  if (pockets) {
+    const pocketW = facing.isSide ? 8 : 9.5;
+    const pocketY = round2(topY + 18);
+    if (!facing.isSide || facing.dir < 0) {
+      const px = round2(-halfW + 3.5);
+      parts.push(
+        svgEl('rect', {
+          x: px,
+          y: pocketY,
+          width: pocketW,
+          height: 9,
+          rx: 1.5,
+          fill: '#000000',
+          opacity: 0.1,
+        }),
+        svgEl('rect', {
+          x: px,
+          y: pocketY,
+          width: pocketW,
+          height: 9,
+          rx: 1.5,
+          fill: 'none',
+          stroke: inkOutline,
+          'stroke-width': 1.2,
+        }),
+        svgEl('path', {
+          d: `M ${px} ${pocketY + 3.5} L ${round2(px + pocketW / 2)} ${
+            pocketY + 5
+          } L ${round2(px + pocketW)} ${pocketY + 3.5}`,
+          fill: 'none',
+          stroke: inkOutline,
+          'stroke-width': 1.1,
+        })
+      );
+    }
+    if (!facing.isSide || facing.dir > 0) {
+      const px = round2(halfW - 3.5 - pocketW);
+      parts.push(
+        svgEl('rect', {
+          x: px,
+          y: pocketY,
+          width: pocketW,
+          height: 9,
+          rx: 1.5,
+          fill: '#000000',
+          opacity: 0.1,
+        }),
+        svgEl('rect', {
+          x: px,
+          y: pocketY,
+          width: pocketW,
+          height: 9,
+          rx: 1.5,
+          fill: 'none',
+          stroke: inkOutline,
+          'stroke-width': 1.2,
+        }),
+        svgEl('path', {
+          d: `M ${px} ${pocketY + 3.5} L ${round2(px + pocketW / 2)} ${
+            pocketY + 5
+          } L ${round2(px + pocketW)} ${pocketY + 3.5}`,
+          fill: 'none',
+          stroke: inkOutline,
+          'stroke-width': 1.1,
+        })
+      );
+    }
   }
 
   // Ceremonial diagonal sash (for historicalLeader)
@@ -154,17 +336,18 @@ export function renderOverSimplifiedTorso(opts: TorsoOptions): string {
     );
   }
 
-  // Brass buttons
+  // Brass / uniform center buttons
   if (buttons) {
-    for (let i = 0; i < 3; i++) {
+    const startIdx = tieColor ? 1 : 0;
+    for (let i = startIdx; i < 3; i++) {
       parts.push(
         svgEl('circle', {
-          cx: 0,
+          cx: centerShift,
           cy: round2(topY + 14 + i * 10),
-          r: 2.1,
-          fill: statYellow,
+          r: 2.0,
+          fill: tieColor ? inkOutline : statYellow,
           stroke: inkOutline,
-          'stroke-width': 1.1,
+          'stroke-width': 1.0,
         })
       );
     }
@@ -172,9 +355,10 @@ export function renderOverSimplifiedTorso(opts: TorsoOptions): string {
 
   // Medal ribbon rack
   if (medals) {
+    const medalX = round2(-halfW + (facing.dir > 0 ? w - 16 : 6));
     parts.push(
       svgEl('rect', {
-        x: round2(-halfW + 6),
+        x: medalX,
         y: round2(topY + 11),
         width: 11,
         height: 4.5,
@@ -184,7 +368,7 @@ export function renderOverSimplifiedTorso(opts: TorsoOptions): string {
         'stroke-width': 1,
       }),
       svgEl('circle', {
-        cx: round2(-halfW + 11.5),
+        cx: round2(medalX + 5.5),
         cy: round2(topY + 19),
         r: 3.2,
         fill: statYellow,
@@ -200,14 +384,14 @@ export function renderOverSimplifiedTorso(opts: TorsoOptions): string {
       svgEl('rect', {
         x: -halfW,
         y: -11,
-        width,
+        width: w,
         height: 6,
         fill: beltColor,
         stroke: inkOutline,
         'stroke-width': 1.5,
       }),
       svgEl('rect', {
-        x: -4,
+        x: round2(centerShift - 4),
         y: -11.5,
         width: 8,
         height: 7,
@@ -221,9 +405,15 @@ export function renderOverSimplifiedTorso(opts: TorsoOptions): string {
 
   // Shoulder shield flag patch
   if (shoulderFlagCode) {
+    const patchX =
+      facing.dir > 0
+        ? round2(-halfW + 3)
+        : facing.dir < 0
+        ? round2(halfW - 14)
+        : round2(-halfW + 2.5);
     parts.push(
       renderFlag(shoulderFlagCode, {
-        x: round2(-halfW + 2.5),
+        x: patchX,
         y: round2(topY + 5),
         width: 11,
         height: 9,
@@ -235,10 +425,14 @@ export function renderOverSimplifiedTorso(opts: TorsoOptions): string {
 
   // Circular lapel flag pin
   if (lapelFlagCode) {
+    const pinX =
+      facing.dir < 0
+        ? round2(-halfW + 4)
+        : round2(halfW - 13.5);
     parts.push(
       renderFlag(lapelFlagCode, {
-        x: round2(halfW - 14),
-        y: round2(topY + 10),
+        x: pinX,
+        y: round2(topY + 9),
         width: 10,
         height: 10,
         shape: 'circle',
@@ -254,7 +448,7 @@ export function renderOverSimplifiedTorso(opts: TorsoOptions): string {
     svgEl('rect', {
       x: -halfW,
       y: topY,
-      width,
+      width: w,
       height,
       rx,
       fill: 'none',
@@ -266,6 +460,7 @@ export function renderOverSimplifiedTorso(opts: TorsoOptions): string {
     'g',
     {
       'data-part': 'torso',
+      'data-facing': facing.angle,
       transform: x !== 0 || y !== 0 ? svgTransform({ x, y }) : undefined,
     },
     parts
@@ -277,6 +472,8 @@ export interface HeadOptions {
   cy?: number;
   radius?: number;
   expression?: CharacterExpression;
+  facingAngle?: FacingAngle;
+  headTilt?: number;
   isSpeaking?: boolean;
   mouthFrameIndex?: number;
   frameIndex?: number;
@@ -290,12 +487,327 @@ export interface HeadOptions {
   helmetColor?: string;
 }
 
+function renderEyePair(
+  xs: number[],
+  eyeY: number,
+  expression: CharacterExpression,
+  blink: boolean,
+  dir: -1 | 0 | 1,
+  inkOutline: string,
+  pureWhite: string
+): string[] {
+  const els: string[] = [];
+
+  if (expression === 'facepalm_groan') {
+    // Squeezed > < eyes
+    for (let i = 0; i < xs.length; i++) {
+      const ex = xs[i];
+      const inward = xs.length === 2 ? (i === 0 ? 1 : -1) : -dir || 1;
+      els.push(
+        svgEl('path', {
+          d: `M ${round2(ex - 3.5 * inward)} ${round2(eyeY - 3)} L ${round2(
+            ex + 2.5 * inward
+          )} ${eyeY} L ${round2(ex - 3.5 * inward)} ${round2(eyeY + 3)}`,
+          fill: 'none',
+          ...inkStrokeAttrs({ strokeWidth: 2.2 }),
+        })
+      );
+    }
+    return els;
+  }
+
+  if (
+    expression === 'squint_suspicious' ||
+    expression === 'deadpan_squint'
+  ) {
+    // Flat horizontal squint lines (reads sharply both bare and behind spectacles!)
+    for (const ex of xs) {
+      els.push(
+        svgEl('line', {
+          x1: round2(ex - 4),
+          y1: eyeY,
+          x2: round2(ex + 4),
+          y2: eyeY,
+          ...inkStrokeAttrs({ strokeWidth: 2.4 }),
+        })
+      );
+    }
+    return els;
+  }
+
+  if (blink) {
+    for (const ex of xs) {
+      els.push(
+        svgEl('path', {
+          d: `M ${round2(ex - 3.5)} ${eyeY} Q ${ex} ${round2(
+            eyeY + 2.5
+          )}, ${round2(ex + 3.5)} ${eyeY}`,
+          fill: 'none',
+          ...inkStrokeAttrs({ strokeWidth: 2 }),
+        })
+      );
+    }
+    return els;
+  }
+
+  if (expression === 'shocked' || expression === 'panic') {
+    for (let i = 0; i < xs.length; i++) {
+      const ex = xs[i];
+      const r = expression === 'panic' && i === 1 ? 5.2 : 4.4;
+      const pupilShift = dir * 0.8;
+      els.push(
+        svgEl('circle', {
+          cx: ex,
+          cy: eyeY,
+          r,
+          fill: pureWhite,
+          stroke: inkOutline,
+          'stroke-width': 1.6,
+        }),
+        svgEl('circle', {
+          cx: round2(ex + pupilShift),
+          cy: eyeY,
+          r: expression === 'panic' ? 1.5 : 1.8,
+          fill: inkOutline,
+        })
+      );
+    }
+    return els;
+  }
+
+  if (expression === 'skeptical' || expression === 'awkward_sweat') {
+    const glance = expression === 'awkward_sweat' ? 1.5 : dir !== 0 ? dir * 1.4 : 1.3;
+    for (const ex of xs) {
+      els.push(
+        svgEl('circle', {
+          cx: ex,
+          cy: eyeY,
+          r: 3.6,
+          fill: pureWhite,
+          stroke: inkOutline,
+          'stroke-width': 1.4,
+        }),
+        svgEl('circle', {
+          cx: round2(ex + glance),
+          cy: eyeY,
+          r: 1.7,
+          fill: inkOutline,
+        })
+      );
+    }
+    return els;
+  }
+
+  if (expression === 'excited') {
+    for (const ex of xs) {
+      els.push(
+        svgEl('circle', {
+          cx: ex,
+          cy: eyeY,
+          r: 3.8,
+          fill: pureWhite,
+          stroke: inkOutline,
+          'stroke-width': 1.4,
+        }),
+        svgEl('circle', {
+          cx: round2(ex + dir * 0.7),
+          cy: eyeY,
+          r: 2.3,
+          fill: inkOutline,
+        }),
+        svgEl('circle', {
+          cx: round2(ex - 0.9),
+          cy: round2(eyeY - 1),
+          r: 0.9,
+          fill: pureWhite,
+        })
+      );
+    }
+    return els;
+  }
+
+  if (expression === 'smug') {
+    for (const ex of xs) {
+      els.push(
+        svgEl('circle', { cx: ex, cy: round2(eyeY + 0.5), r: 2.5, fill: inkOutline }),
+        svgEl('line', {
+          x1: round2(ex - 3.8),
+          y1: round2(eyeY - 1.5),
+          x2: round2(ex + 3.8),
+          y2: round2(eyeY - 1.5),
+          ...inkStrokeAttrs({ strokeWidth: 1.8 }),
+        })
+      );
+    }
+    return els;
+  }
+
+  // Default solid round OverSimplified dots (`neutral`, `angry`, `determined`, `worried`, `sad`)
+  for (const ex of xs) {
+    els.push(svgEl('circle', { cx: ex, cy: eyeY, r: 2.6, fill: inkOutline }));
+  }
+  return els;
+}
+
+function renderBrows(
+  xs: number[],
+  browY: number,
+  expression: CharacterExpression,
+  dir: -1 | 0 | 1
+): string[] {
+  const brows: string[] = [];
+  const hasTwo = xs.length === 2;
+  const lx = xs[0];
+  const rx = hasTwo ? xs[1] : xs[0];
+
+  switch (expression) {
+    case 'angry':
+    case 'facepalm_groan':
+      if (hasTwo) {
+        brows.push(
+          svgEl('path', {
+            d: `M ${lx - 4} ${browY - 2.5} L ${lx + 4} ${browY + 2}`,
+            fill: 'none',
+            ...inkStrokeAttrs({ strokeWidth: 2.4 }),
+          }),
+          svgEl('path', {
+            d: `M ${rx - 4} ${browY + 2} L ${rx + 4} ${browY - 2.5}`,
+            fill: 'none',
+            ...inkStrokeAttrs({ strokeWidth: 2.4 }),
+          })
+        );
+      } else {
+        brows.push(
+          svgEl('path', {
+            d: `M ${lx - 4} ${browY - 2 * dir} L ${lx + 4} ${browY + 2 * dir}`,
+            fill: 'none',
+            ...inkStrokeAttrs({ strokeWidth: 2.4 }),
+          })
+        );
+      }
+      break;
+    case 'determined':
+      if (hasTwo) {
+        brows.push(
+          svgEl('path', {
+            d: `M ${lx - 4} ${browY - 0.5} L ${lx + 4} ${browY + 1.5}`,
+            fill: 'none',
+            ...inkStrokeAttrs({ strokeWidth: 2.3 }),
+          }),
+          svgEl('path', {
+            d: `M ${rx - 4} ${browY + 1.5} L ${rx + 4} ${browY - 0.5}`,
+            fill: 'none',
+            ...inkStrokeAttrs({ strokeWidth: 2.3 }),
+          })
+        );
+      } else {
+        brows.push(
+          svgEl('path', {
+            d: `M ${lx - 4} ${browY - dir} L ${lx + 4} ${browY + dir}`,
+            fill: 'none',
+            ...inkStrokeAttrs({ strokeWidth: 2.3 }),
+          })
+        );
+      }
+      break;
+    case 'worried':
+    case 'sad':
+    case 'awkward_sweat':
+      if (hasTwo) {
+        brows.push(
+          svgEl('path', {
+            d: `M ${lx - 4} ${browY + 2} L ${lx + 4} ${browY - 1.8}`,
+            fill: 'none',
+            ...inkStrokeAttrs({ strokeWidth: 2.1 }),
+          }),
+          svgEl('path', {
+            d: `M ${rx - 4} ${browY - 1.8} L ${rx + 4} ${browY + 2}`,
+            fill: 'none',
+            ...inkStrokeAttrs({ strokeWidth: 2.1 }),
+          })
+        );
+      } else {
+        brows.push(
+          svgEl('path', {
+            d: `M ${lx - 4} ${browY + 1.5 * dir} L ${lx + 4} ${browY - 1.5 * dir}`,
+            fill: 'none',
+            ...inkStrokeAttrs({ strokeWidth: 2.1 }),
+          })
+        );
+      }
+      break;
+    case 'shocked':
+    case 'panic':
+    case 'excited':
+      for (const ex of xs) {
+        brows.push(
+          svgEl('path', {
+            d: `M ${ex - 4} ${browY - 2.5} Q ${ex} ${browY - 6}, ${
+              ex + 4
+            } ${browY - 2.5}`,
+            fill: 'none',
+            ...inkStrokeAttrs({ strokeWidth: 2 }),
+          })
+        );
+      }
+      break;
+    case 'smug':
+    case 'skeptical':
+    case 'squint_suspicious':
+      if (hasTwo) {
+        brows.push(
+          svgEl('path', {
+            d: `M ${lx - 4} ${browY + 1.2} L ${lx + 4} ${browY + 0.5}`,
+            fill: 'none',
+            ...inkStrokeAttrs({ strokeWidth: 2.1 }),
+          }),
+          svgEl('path', {
+            d: `M ${rx - 4} ${browY - 1.5} Q ${rx} ${browY - 4.5}, ${
+              rx + 4
+            } ${browY - 1.5}`,
+            fill: 'none',
+            ...inkStrokeAttrs({ strokeWidth: 2.1 }),
+          })
+        );
+      } else {
+        brows.push(
+          svgEl('path', {
+            d: `M ${lx - 4} ${browY - 1.5} Q ${lx} ${browY - 4}, ${
+              lx + 4
+            } ${browY - 1.5}`,
+            fill: 'none',
+            ...inkStrokeAttrs({ strokeWidth: 2.1 }),
+          })
+        );
+      }
+      break;
+    case 'deadpan_squint':
+      for (const ex of xs) {
+        brows.push(
+          svgEl('line', {
+            x1: round2(ex - 4),
+            y1: round2(browY + 0.5),
+            x2: round2(ex + 4),
+            y2: round2(browY + 0.5),
+            ...inkStrokeAttrs({ strokeWidth: 2.1 }),
+          })
+        );
+      }
+      break;
+    default:
+      break;
+  }
+
+  return brows;
+}
+
 /**
  * Renders the iconic OverSimplified circular peach-gradient head with:
- * - crisp `#1C1B18` outline
- * - periodic blinking eyes + 7 expressions (`neutral`, `angry`, `worried`, `determined`, `shocked`, `smug`, `sad`)
- * - stepped 8 FPS speaking mouth (`isSpeaking` + `mouthFrameIndex`)
- * - optional hair, round glasses, mustache, and historical headgear/helmet with optional nation flag badge.
+ * - crisp `#1C1B18` outline & neck-pivot `headTilt`
+ * - 5 `facingAngle` orientations (`front`, `three_quarter_*`, `side_*`)
+ * - 14 vivid expressions + comic sweatdrops + periodic blinking
+ * - stepped 8 FPS speaking mouth (`isSpeaking` + `mouthFrameIndex`) across all 5 angles
+ * - optional hair, round glasses, mustache, and historical headgear/helmet with side-aware flag badge.
  */
 export function renderOverSimplifiedHead(opts: HeadOptions = {}): string {
   const {
@@ -303,6 +815,8 @@ export function renderOverSimplifiedHead(opts: HeadOptions = {}): string {
     cy = -66,
     radius = 22,
     expression = 'neutral',
+    facingAngle = 'front',
+    headTilt = 0,
     isSpeaking = false,
     mouthFrameIndex = 0,
     frameIndex = 0,
@@ -326,14 +840,23 @@ export function renderOverSimplifiedHead(opts: HeadOptions = {}): string {
     cabinetDark,
   } = TOKENS.colors;
 
+  const facing = getFacingMetrics(facingAngle);
   const gradId = `peach-head-grad-${++headGradCounter}`;
   const blink =
-    expression !== 'shocked' && isBlinkFrame(frameIndex, fps, 3.4, 0.12, 3);
+    expression !== 'shocked' &&
+    expression !== 'panic' &&
+    expression !== 'facepalm_groan' &&
+    isBlinkFrame(frameIndex, fps, 3.4, 0.12, 3);
 
   const defs = svgEl('defs', {}, [
     svgEl(
       'radialGradient',
-      { id: gradId, cx: '38%', cy: '32%', r: '68%' },
+      {
+        id: gradId,
+        cx: facing.dir > 0 ? '45%' : facing.dir < 0 ? '30%' : '38%',
+        cy: '32%',
+        r: '68%',
+      },
       [
         svgEl('stop', { offset: '0%', 'stop-color': skinPeach }),
         svgEl('stop', { offset: '75%', 'stop-color': skinPeach }),
@@ -350,245 +873,157 @@ export function renderOverSimplifiedHead(opts: HeadOptions = {}): string {
     ...inkStrokeAttrs({ strokeWidth: TOKENS.strokes.outlineHeavy }),
   });
 
-  // Eyes
+  // Eye coordinates adapted per facing angle
   const eyeY = round2(cy - 3);
-  const leftEyeX = round2(cx - 7.5);
-  const rightEyeX = round2(cx + 7.5);
-  const eyeRadius = expression === 'shocked' ? 3.4 : 2.6;
+  const eyeSpread = facing.isThreeQuarter ? 6.4 : 7.5;
+  const eyeXs = facing.isSide
+    ? [round2(cx + facing.shiftX)]
+    : [round2(cx + facing.shiftX - eyeSpread), round2(cx + facing.shiftX + eyeSpread)];
 
-  const eyes = blink
-    ? [
-        svgEl('path', {
-          d: `M ${leftEyeX - 3.5} ${eyeY} Q ${leftEyeX} ${eyeY + 2.5}, ${
-            leftEyeX + 3.5
-          } ${eyeY}`,
-          fill: 'none',
-          ...inkStrokeAttrs({ strokeWidth: 2 }),
-        }),
-        svgEl('path', {
-          d: `M ${rightEyeX - 3.5} ${eyeY} Q ${rightEyeX} ${eyeY + 2.5}, ${
-            rightEyeX + 3.5
-          } ${eyeY}`,
-          fill: 'none',
-          ...inkStrokeAttrs({ strokeWidth: 2 }),
-        }),
-      ]
-    : expression === 'shocked'
-    ? [
-        svgEl('circle', {
-          cx: leftEyeX,
-          cy: eyeY,
-          r: 4.5,
-          fill: pureWhite,
-          stroke: inkOutline,
-          'stroke-width': 1.5,
-        }),
-        svgEl('circle', {
-          cx: leftEyeX,
-          cy: eyeY,
-          r: 1.8,
-          fill: inkOutline,
-        }),
-        svgEl('circle', {
-          cx: rightEyeX,
-          cy: eyeY,
-          r: 4.5,
-          fill: pureWhite,
-          stroke: inkOutline,
-          'stroke-width': 1.5,
-        }),
-        svgEl('circle', {
-          cx: rightEyeX,
-          cy: eyeY,
-          r: 1.8,
-          fill: inkOutline,
-        }),
-      ]
-    : [
-        svgEl('circle', { cx: leftEyeX, cy: eyeY, r: eyeRadius, fill: inkOutline }),
-        svgEl('circle', { cx: rightEyeX, cy: eyeY, r: eyeRadius, fill: inkOutline }),
-      ];
+  const eyes = renderEyePair(
+    eyeXs,
+    eyeY,
+    expression,
+    blink,
+    facing.dir,
+    inkOutline,
+    pureWhite
+  );
 
-  // Expressive eyebrows
   const browY = round2(eyeY - 6.5);
-  const brows: string[] = [];
-  switch (expression) {
-    case 'angry':
-      brows.push(
-        svgEl('path', {
-          d: `M ${leftEyeX - 4} ${browY - 2} L ${leftEyeX + 4} ${browY + 2}`,
-          fill: 'none',
-          ...inkStrokeAttrs({ strokeWidth: 2.4 }),
-        }),
-        svgEl('path', {
-          d: `M ${rightEyeX - 4} ${browY + 2} L ${rightEyeX + 4} ${browY - 2}`,
-          fill: 'none',
-          ...inkStrokeAttrs({ strokeWidth: 2.4 }),
-        })
-      );
-      break;
-    case 'determined':
-      brows.push(
-        svgEl('path', {
-          d: `M ${leftEyeX - 4} ${browY - 0.5} L ${leftEyeX + 4} ${browY + 1.5}`,
-          fill: 'none',
-          ...inkStrokeAttrs({ strokeWidth: 2.3 }),
-        }),
-        svgEl('path', {
-          d: `M ${rightEyeX - 4} ${browY + 1.5} L ${rightEyeX + 4} ${browY - 0.5}`,
-          fill: 'none',
-          ...inkStrokeAttrs({ strokeWidth: 2.3 }),
-        })
-      );
-      break;
-    case 'worried':
-    case 'sad':
-      brows.push(
-        svgEl('path', {
-          d: `M ${leftEyeX - 4} ${browY + 2} L ${leftEyeX + 4} ${browY - 1.5}`,
-          fill: 'none',
-          ...inkStrokeAttrs({ strokeWidth: 2.1 }),
-        }),
-        svgEl('path', {
-          d: `M ${rightEyeX - 4} ${browY - 1.5} L ${rightEyeX + 4} ${browY + 2}`,
-          fill: 'none',
-          ...inkStrokeAttrs({ strokeWidth: 2.1 }),
-        })
-      );
-      break;
-    case 'shocked':
-      brows.push(
-        svgEl('path', {
-          d: `M ${leftEyeX - 4} ${browY - 3} Q ${leftEyeX} ${browY - 6}, ${
-            leftEyeX + 4
-          } ${browY - 3}`,
-          fill: 'none',
-          ...inkStrokeAttrs({ strokeWidth: 2 }),
-        }),
-        svgEl('path', {
-          d: `M ${rightEyeX - 4} ${browY - 3} Q ${rightEyeX} ${browY - 6}, ${
-            rightEyeX + 4
-          } ${browY - 3}`,
-          fill: 'none',
-          ...inkStrokeAttrs({ strokeWidth: 2 }),
-        })
-      );
-      break;
-    case 'smug':
-      brows.push(
-        svgEl('path', {
-          d: `M ${leftEyeX - 4} ${browY + 1} L ${leftEyeX + 4} ${browY + 1}`,
-          fill: 'none',
-          ...inkStrokeAttrs({ strokeWidth: 2 }),
-        }),
-        svgEl('path', {
-          d: `M ${rightEyeX - 4} ${browY - 1} Q ${rightEyeX} ${browY - 4}, ${
-            rightEyeX + 4
-          } ${browY - 1}`,
-          fill: 'none',
-          ...inkStrokeAttrs({ strokeWidth: 2 }),
-        })
-      );
-      break;
-    default:
-      break;
-  }
+  const brows = renderBrows(eyeXs, browY, expression, facing.dir);
 
-  // Round spectacles (e.g. British War Room officer)
-  const glassesGroup = glasses
-    ? svgEl('g', { 'data-part': 'glasses' }, [
+  // Round spectacles adapted for front / 3/4 / side profile
+  let glassesGroup = '';
+  if (glasses) {
+    if (facing.isSide) {
+      const gx = eyeXs[0];
+      const templeEnd = facing.dir > 0 ? round2(cx - 8) : round2(cx + 8);
+      glassesGroup = svgEl('g', { 'data-part': 'glasses' }, [
         svgEl('circle', {
-          cx: leftEyeX,
+          cx: gx,
           cy: eyeY,
-          r: 6.4,
-          fill: 'none',
-          stroke: inkOutline,
-          'stroke-width': 1.8,
-        }),
-        svgEl('circle', {
-          cx: rightEyeX,
-          cy: eyeY,
-          r: 6.4,
+          r: 6.2,
           fill: 'none',
           stroke: inkOutline,
           'stroke-width': 1.8,
         }),
         svgEl('line', {
-          x1: round2(leftEyeX + 6.4),
+          x1: round2(gx - facing.dir * 6.2),
           y1: eyeY,
-          x2: round2(rightEyeX - 6.4),
+          x2: templeEnd,
+          y2: round2(eyeY - 1),
+          stroke: inkOutline,
+          'stroke-width': 1.6,
+        }),
+      ]);
+    } else {
+      const lx = eyeXs[0];
+      const rx = eyeXs[1];
+      const lensR = facing.isThreeQuarter ? 5.8 : 6.4;
+      glassesGroup = svgEl('g', { 'data-part': 'glasses' }, [
+        svgEl('circle', {
+          cx: lx,
+          cy: eyeY,
+          r: lensR,
+          fill: 'none',
+          stroke: inkOutline,
+          'stroke-width': 1.8,
+        }),
+        svgEl('circle', {
+          cx: rx,
+          cy: eyeY,
+          r: lensR,
+          fill: 'none',
+          stroke: inkOutline,
+          'stroke-width': 1.8,
+        }),
+        svgEl('line', {
+          x1: round2(lx + lensR),
+          y1: eyeY,
+          x2: round2(rx - lensR),
           y2: eyeY,
           stroke: inkOutline,
           'stroke-width': 1.8,
         }),
         svgEl('line', {
-          x1: round2(cx - radius),
+          x1: round2(cx - radius + 1),
           y1: round2(eyeY - 1),
-          x2: round2(leftEyeX - 6.4),
+          x2: round2(lx - lensR),
           y2: eyeY,
           stroke: inkOutline,
           'stroke-width': 1.5,
         }),
         svgEl('line', {
-          x1: round2(rightEyeX + 6.4),
+          x1: round2(rx + lensR),
           y1: eyeY,
-          x2: round2(cx + radius),
+          x2: round2(cx + radius - 1),
           y2: round2(eyeY - 1),
           stroke: inkOutline,
           'stroke-width': 1.5,
         }),
-      ])
-    : '';
+      ]);
+    }
+  }
 
-  // Stepped 8 FPS mouth
+  // Mouth (centered at `mouthX` adapted for facing angle)
+  const mouthX = facing.isSide
+    ? round2(cx + facing.dir * 12)
+    : round2(cx + facing.shiftX);
   const mouthY = round2(cy + 8.5);
   const mouthPhase = mouthFrameIndex % 4;
+  const mouthScaleX = facing.isSide ? 0.68 : facing.isThreeQuarter ? 0.9 : 1;
   let mouthEl = '';
 
   if (isSpeaking) {
     if (mouthPhase === 0) {
       mouthEl = svgEl('line', {
-        x1: round2(cx - 5),
+        x1: round2(mouthX - 5 * mouthScaleX),
         y1: mouthY,
-        x2: round2(cx + 5),
+        x2: round2(mouthX + 5 * mouthScaleX),
         y2: mouthY,
         ...inkStrokeAttrs({ strokeWidth: 2.2 }),
       });
     } else if (mouthPhase === 1) {
       mouthEl = svgEl('ellipse', {
-        cx,
+        cx: mouthX,
         cy: mouthY,
-        rx: 4.2,
+        rx: round2(4.2 * mouthScaleX),
         ry: 2.8,
         fill: '#4A1818',
         stroke: inkOutline,
         'stroke-width': 1.8,
       });
     } else if (mouthPhase === 2) {
+      const hw = round2(6.5 * mouthScaleX);
       mouthEl = svgEl('g', {}, [
         svgEl('path', {
-          d: `M ${cx - 6.5} ${mouthY - 2} L ${cx + 6.5} ${mouthY - 2} Q ${
-            cx + 6.5
-          } ${mouthY + 6.5}, ${cx} ${mouthY + 6.5} Q ${cx - 6.5} ${
+          d: `M ${round2(mouthX - hw)} ${mouthY - 2} L ${round2(
+            mouthX + hw
+          )} ${mouthY - 2} Q ${round2(mouthX + hw)} ${
             mouthY + 6.5
-          }, ${cx - 6.5} ${mouthY - 2} Z`,
+          }, ${mouthX} ${mouthY + 6.5} Q ${round2(mouthX - hw)} ${
+            mouthY + 6.5
+          }, ${round2(mouthX - hw)} ${mouthY - 2} Z`,
           fill: '#4A1818',
           stroke: inkOutline,
           'stroke-width': 1.8,
           'stroke-linejoin': 'round',
         }),
         svgEl('path', {
-          d: `M ${cx - 3.5} ${mouthY + 4.5} Q ${cx} ${mouthY + 1.5}, ${
-            cx + 3.5
-          } ${mouthY + 4.5}`,
+          d: `M ${round2(mouthX - hw * 0.55)} ${
+            mouthY + 4.5
+          } Q ${mouthX} ${mouthY + 1.5}, ${round2(mouthX + hw * 0.55)} ${
+            mouthY + 4.5
+          }`,
           fill: '#D96B70',
         }),
       ]);
     } else {
       mouthEl = svgEl('ellipse', {
-        cx,
+        cx: mouthX,
         cy: round2(mouthY + 0.5),
-        rx: 5.2,
+        rx: round2(5.2 * mouthScaleX),
         ry: 4,
         fill: '#4A1818',
         stroke: inkOutline,
@@ -596,60 +1031,102 @@ export function renderOverSimplifiedHead(opts: HeadOptions = {}): string {
       });
     }
   } else {
+    const hw = round2(5.5 * mouthScaleX);
     switch (expression) {
       case 'angry':
       case 'sad':
         mouthEl = svgEl('path', {
-          d: `M ${cx - 5.5} ${mouthY + 2} Q ${cx} ${mouthY - 2.5}, ${
-            cx + 5.5
-          } ${mouthY + 2}`,
+          d: `M ${round2(mouthX - hw)} ${mouthY + 2} Q ${mouthX} ${
+            mouthY - 2.5
+          }, ${round2(mouthX + hw)} ${mouthY + 2}`,
           fill: 'none',
           ...inkStrokeAttrs({ strokeWidth: 2.2 }),
         });
         break;
       case 'worried':
+      case 'panic':
+      case 'facepalm_groan':
         mouthEl = svgEl('path', {
-          d: `M ${cx - 5.5} ${mouthY + 1} Q ${cx - 2} ${mouthY - 1.5}, ${cx} ${
-            mouthY + 1
-          } Q ${cx + 2} ${mouthY + 3}, ${cx + 5.5} ${mouthY + 0.5}`,
+          d: `M ${round2(mouthX - hw)} ${mouthY + 1} Q ${round2(
+            mouthX - hw * 0.4
+          )} ${mouthY - 2}, ${mouthX} ${mouthY + 1} Q ${round2(
+            mouthX + hw * 0.4
+          )} ${mouthY + 3.5}, ${round2(mouthX + hw)} ${mouthY + 0.5}`,
           fill: 'none',
-          ...inkStrokeAttrs({ strokeWidth: 2 }),
+          ...inkStrokeAttrs({ strokeWidth: 2.1 }),
         });
         break;
       case 'shocked':
         mouthEl = svgEl('ellipse', {
-          cx,
+          cx: mouthX,
           cy: round2(mouthY + 1),
-          rx: 4.5,
+          rx: round2(4.4 * mouthScaleX),
           ry: 5.5,
           fill: '#4A1818',
           stroke: inkOutline,
           'stroke-width': 2,
         });
         break;
+      case 'excited':
+        mouthEl = svgEl('path', {
+          d: `M ${round2(mouthX - hw * 1.1)} ${mouthY - 1.5} L ${round2(
+            mouthX + hw * 1.1
+          )} ${mouthY - 1.5} Q ${mouthX} ${mouthY + 7.5}, ${round2(
+            mouthX - hw * 1.1
+          )} ${mouthY - 1.5} Z`,
+          fill: pureWhite,
+          stroke: inkOutline,
+          'stroke-width': 1.9,
+          'stroke-linejoin': 'round',
+        });
+        break;
       case 'smug':
         mouthEl = svgEl('path', {
-          d: `M ${cx - 5} ${mouthY + 1} Q ${cx + 2} ${mouthY + 2}, ${
-            cx + 6
-          } ${mouthY - 2.5}`,
+          d: `M ${round2(mouthX - hw * 0.9)} ${mouthY + 1} Q ${round2(
+            mouthX + hw * 0.3
+          )} ${mouthY + 2}, ${round2(mouthX + hw * 1.1)} ${mouthY - 2.5}`,
           fill: 'none',
           ...inkStrokeAttrs({ strokeWidth: 2.2 }),
         });
         break;
+      case 'squint_suspicious':
+      case 'deadpan_squint':
+      case 'skeptical': {
+        const off = facing.isSide ? 0 : 1.5;
+        mouthEl = svgEl('line', {
+          x1: round2(mouthX - hw * 0.8 + off),
+          y1: round2(mouthY + 0.8),
+          x2: round2(mouthX + hw * 0.8 + off),
+          y2: round2(mouthY + (expression === 'skeptical' ? -0.8 : 0.8)),
+          ...inkStrokeAttrs({ strokeWidth: 2.2 }),
+        });
+        break;
+      }
+      case 'awkward_sweat':
+        mouthEl = svgEl('path', {
+          d: `M ${round2(mouthX - hw)} ${mouthY + 1} Q ${mouthX} ${
+            mouthY + 3.2
+          }, ${round2(mouthX + hw)} ${mouthY - 0.8}`,
+          fill: 'none',
+          ...inkStrokeAttrs({ strokeWidth: 2.1 }),
+        });
+        break;
       case 'determined':
         mouthEl = svgEl('line', {
-          x1: round2(cx - 5.5),
+          x1: round2(mouthX - hw),
           y1: mouthY,
-          x2: round2(cx + 5.5),
+          x2: round2(mouthX + hw),
           y2: mouthY,
           ...inkStrokeAttrs({ strokeWidth: 2.4 }),
         });
         break;
       default:
         mouthEl = svgEl('path', {
-          d: `M ${cx - 4.5} ${mouthY - 0.5} Q ${cx} ${mouthY + 2}, ${
-            cx + 4.5
-          } ${mouthY - 0.5}`,
+          d: `M ${round2(mouthX - hw * 0.85)} ${
+            mouthY - 0.5
+          } Q ${mouthX} ${mouthY + 2}, ${round2(mouthX + hw * 0.85)} ${
+            mouthY - 0.5
+          }`,
           fill: 'none',
           ...inkStrokeAttrs({ strokeWidth: 2 }),
         });
@@ -657,16 +1134,41 @@ export function renderOverSimplifiedHead(opts: HeadOptions = {}): string {
     }
   }
 
+  // Comic blue sweatdrop for panic & awkward_sweat
+  const sweatdrop =
+    expression === 'panic' || expression === 'awkward_sweat'
+      ? svgEl(
+          'g',
+          {
+            'data-part': 'sweatdrop',
+            transform: svgTransform({
+              x: round2(cx - (facing.dir >= 0 ? 15 : -15)),
+              y: round2(cy - 12),
+            }),
+          },
+          [
+            inkPath(
+              'M 0 -5 C 3.5 0, 4 4, 0 5.5 C -4 4, -3.5 0, 0 -5 Z',
+              '#38BDF8',
+              { strokeWidth: 1.5 }
+            ),
+          ]
+        )
+      : '';
+
   // Mustache
+  const mSpan = round2(10 * (facing.isSide ? 0.65 : facing.isThreeQuarter ? 0.9 : 1));
   const mustacheEl = mustache
     ? svgEl('path', {
-        d: `M ${cx - 10} ${mouthY - 2} Q ${cx - 5} ${mouthY - 6}, ${cx} ${
-          mouthY - 3
-        } Q ${cx + 5} ${mouthY - 6}, ${cx + 10} ${mouthY - 2} Q ${cx + 5} ${
-          mouthY - 0.5
-        }, ${cx} ${mouthY - 2} Q ${cx - 5} ${mouthY - 0.5}, ${cx - 10} ${
-          mouthY - 2
-        } Z`,
+        d: `M ${round2(mouthX - mSpan)} ${mouthY - 2} Q ${round2(
+          mouthX - mSpan * 0.5
+        )} ${mouthY - 6}, ${mouthX} ${mouthY - 3} Q ${round2(
+          mouthX + mSpan * 0.5
+        )} ${mouthY - 6}, ${round2(mouthX + mSpan)} ${mouthY - 2} Q ${round2(
+          mouthX + mSpan * 0.5
+        )} ${mouthY - 0.5}, ${mouthX} ${mouthY - 2} Q ${round2(
+          mouthX - mSpan * 0.5
+        )} ${mouthY - 0.5}, ${round2(mouthX - mSpan)} ${mouthY - 2} Z`,
         fill: hairColor,
         stroke: inkOutline,
         'stroke-width': 1.2,
@@ -674,18 +1176,37 @@ export function renderOverSimplifiedHead(opts: HeadOptions = {}): string {
       })
     : '';
 
-  // Hair (rendered when no full-coverage helmet, or peeking under peaked cap)
+  // Hair adapted to facingAngle
   let hairEl = '';
   if (helmetStyle === 'none' || helmetStyle === 'peaked_cap') {
-    if (hairStyle === 'side_part') {
+    if (facing.isSide) {
+      if (hairStyle !== 'bald') {
+        const backX = round2(cx - facing.dir * (radius + 1));
+        const frontX = round2(cx + facing.dir * (radius - 2));
+        hairEl = inkPath(
+          `M ${backX} ${cy + 5} C ${backX - facing.dir * 3} ${cy - 14}, ${
+            cx - facing.dir * 6
+          } ${cy - radius - 8}, ${frontX} ${cy - 10} Q ${cx} ${
+            cy - 14
+          }, ${cx - facing.dir * 8} ${cy - 5} Q ${backX + facing.dir * 4} ${
+            cy + 2
+          }, ${backX} ${cy + 5} Z`,
+          hairColor,
+          { strokeWidth: 2.2 }
+        );
+      }
+    } else if (hairStyle === 'side_part') {
+      const partShift = facing.dir * 4;
       hairEl = inkPath(
         `M ${cx - radius + 1} ${cy - 6} C ${cx - radius} ${
           cy - radius - 8
         }, ${cx + radius} ${cy - radius - 8}, ${cx + radius - 1} ${
           cy - 6
-        } Q ${cx + 8} ${cy - 14}, ${cx - 6} ${cy - 11} Q ${cx - 14} ${
-          cy - 14
-        }, ${cx - radius + 1} ${cy - 6} Z`,
+        } Q ${round2(cx + 8 + partShift)} ${cy - 14}, ${round2(
+          cx - 6 + partShift
+        )} ${cy - 11} Q ${round2(cx - 14 + partShift)} ${cy - 14}, ${
+          cx - radius + 1
+        } ${cy - 6} Z`,
         hairColor,
         { strokeWidth: 2.2 }
       );
@@ -695,7 +1216,9 @@ export function renderOverSimplifiedHead(opts: HeadOptions = {}): string {
           cy - radius - 5
         }, ${cx + radius - 4} ${cy - radius - 5}, ${cx + radius - 2} ${
           cy - 9
-        } Q ${cx} ${cy - 16}, ${cx - radius + 2} ${cy - 9} Z`,
+        } Q ${round2(cx + facing.dir * 4)} ${cy - 16}, ${
+          cx - radius + 2
+        } ${cy - 9} Z`,
         hairColor,
         { strokeWidth: 2 }
       );
@@ -703,9 +1226,9 @@ export function renderOverSimplifiedHead(opts: HeadOptions = {}): string {
       hairEl = inkPath(
         `M ${cx - radius + 2} ${cy - 10} C ${cx - 14} ${cy - radius - 4}, ${
           cx + 14
-        } ${cy - radius - 4}, ${cx + radius - 2} ${cy - 10} Q ${cx} ${
-          cy - 15
-        }, ${cx - radius + 2} ${cy - 10} Z`,
+        } ${cy - radius - 4}, ${cx + radius - 2} ${cy - 10} Q ${round2(
+          cx + facing.dir * 3
+        )} ${cy - 15}, ${cx - radius + 2} ${cy - 10} Z`,
         hairColor,
         { strokeWidth: 2 }
       );
@@ -720,16 +1243,28 @@ export function renderOverSimplifiedHead(opts: HeadOptions = {}): string {
     helmetStyle,
     flagCode,
     helmetColor ?? TOKENS.colors.khakiOlive,
+    facing,
     { inkOutline, cabinetDark, stampRed, statYellow }
   );
+
+  const tiltTransform =
+    headTilt && headTilt !== 0
+      ? svgTransform({
+          rotate: headTilt,
+          pivotX: cx,
+          pivotY: round2(cy + radius * 0.85),
+        })
+      : undefined;
 
   return svgEl(
     'g',
     {
       'data-part': 'head',
       'data-expression': expression,
+      'data-facing': facing.angle,
       'data-speaking': isSpeaking ? 'true' : 'false',
       'data-mouth-frame': String(mouthPhase),
+      transform: tiltTransform || undefined,
     },
     [
       defs,
@@ -739,6 +1274,7 @@ export function renderOverSimplifiedHead(opts: HeadOptions = {}): string {
       glassesGroup,
       mouthEl,
       mustacheEl,
+      sweatdrop,
       hairEl,
       headgearEl,
     ]
@@ -752,6 +1288,7 @@ function renderHeadgear(
   style: HelmetStyle,
   flagCode: string | undefined,
   baseColor: string,
+  facing: FacingMetrics,
   colors: {
     inkOutline: string;
     cabinetDark: string;
@@ -763,9 +1300,11 @@ function renderHeadgear(
 
   const { inkOutline, cabinetDark, stampRed, statYellow } = colors;
   const parts: string[] = [];
+  const dirShift = facing.dir * (facing.isSide ? 5 : facing.isThreeQuarter ? 2.5 : 0);
 
   if (style === 'brodie') {
-    // Classic flat-brimmed WWI/WWII Brodie saucer helmet
+    const brimLeft = round2(cx - r - 9 + (facing.dir > 0 ? 4 : -2));
+    const brimRight = round2(cx + r + 9 + (facing.dir < 0 ? -4 : 2));
     parts.push(
       inkPath(
         `M ${cx - r + 4} ${cy - 10} C ${cx - r + 5} ${cy - r - 6}, ${
@@ -775,45 +1314,47 @@ function renderHeadgear(
         { strokeWidth: 2.5 }
       ),
       inkPath(
-        `M ${cx - r - 9} ${cy - 10} Q ${cx} ${cy - 15}, ${cx + r + 9} ${
-          cy - 10
-        } Q ${cx} ${cy - 6}, ${cx - r - 9} ${cy - 10} Z`,
+        `M ${brimLeft} ${cy - 10} Q ${round2(cx + dirShift)} ${
+          cy - 15
+        }, ${brimRight} ${cy - 10} Q ${round2(cx + dirShift)} ${
+          cy - 6
+        }, ${brimLeft} ${cy - 10} Z`,
         baseColor,
         { strokeWidth: 2.5 }
       )
     );
   } else if (style === 'stahlhelm') {
-    // Flared German Stahlhelm coal-scuttle silhouette
+    const backFlare = facing.isSide ? facing.dir * -4 : 0;
     parts.push(
       inkPath(
-        `M ${cx - r - 5} ${cy - 2} L ${cx - r + 1} ${cy - 13} C ${
-          cx - r + 2
-        } ${cy - r - 7}, ${cx + r - 2} ${cy - r - 7}, ${cx + r - 1} ${
+        `M ${round2(cx - r - 5 + backFlare)} ${cy - 2} L ${cx - r + 1} ${
           cy - 13
-        } L ${cx + r + 5} ${cy - 2} Q ${cx + r - 2} ${cy - 5}, ${
-          cx + r - 4
-        } ${cy - 10} Q ${cx} ${cy - 14}, ${cx - r + 4} ${cy - 10} Q ${
-          cx - r + 2
-        } ${cy - 5}, ${cx - r - 5} ${cy - 2} Z`,
+        } C ${cx - r + 2} ${cy - r - 7}, ${cx + r - 2} ${cy - r - 7}, ${
+          cx + r - 1
+        } ${cy - 13} L ${round2(cx + r + 5 + backFlare)} ${cy - 2} Q ${
+          cx + r - 2
+        } ${cy - 5}, ${cx + r - 4} ${cy - 10} Q ${round2(
+          cx + dirShift * 0.6
+        )} ${cy - 14}, ${cx - r + 4} ${cy - 10} Q ${cx - r + 2} ${cy - 5}, ${
+          round2(cx - r - 5 + backFlare)
+        } ${cy - 2} Z`,
         cabinetDark,
         { strokeWidth: 2.6 }
       )
     );
   } else if (style === 'polish_wz31') {
-    // Polish wz.31 deep dome helmet with rolled visor brim
     parts.push(
       inkPath(
         `M ${cx - r - 2} ${cy - 8} C ${cx - r - 1} ${cy - r - 8}, ${
           cx + r + 1
-        } ${cy - r - 8}, ${cx + r + 2} ${cy - 8} Q ${cx} ${cy - 13}, ${
-          cx - r - 2
-        } ${cy - 8} Z`,
+        } ${cy - r - 8}, ${cx + r + 2} ${cy - 8} Q ${round2(
+          cx + dirShift * 0.5
+        )} ${cy - 13}, ${cx - r - 2} ${cy - 8} Z`,
         baseColor,
         { strokeWidth: 2.6 }
       )
     );
   } else if (style === 'campaign') {
-    // US Montana-peak WWI campaign hat
     parts.push(
       inkPath(
         `M ${cx - 14} ${cy - 11} L ${cx - 7} ${cy - r - 11} L ${cx} ${
@@ -832,15 +1373,19 @@ function renderHeadgear(
         'stroke-width': 1.2,
       }),
       inkPath(
-        `M ${cx - r - 10} ${cy - 10} Q ${cx} ${cy - 14}, ${cx + r + 10} ${
-          cy - 10
-        } Q ${cx} ${cy - 7}, ${cx - r - 10} ${cy - 10} Z`,
+        `M ${cx - r - 10} ${cy - 10} Q ${round2(cx + dirShift)} ${
+          cy - 14
+        }, ${cx + r + 10} ${cy - 10} Q ${round2(cx + dirShift)} ${
+          cy - 7
+        }, ${cx - r - 10} ${cy - 10} Z`,
         TOKENS.colors.khakiBrown,
         { strokeWidth: 2.4 }
       )
     );
   } else if (style === 'peaked_cap') {
-    // Officer / Leader peaked visor cap
+    const visorL = facing.isSide && facing.dir > 0 ? cx + 1 : cx - r + 1;
+    const visorR = facing.isSide && facing.dir < 0 ? cx - 1 : cx + r - 1;
+    const visorProtrude = facing.isSide ? facing.dir * 8 : 0;
     parts.push(
       inkPath(
         `M ${cx - r - 4} ${cy - 14} L ${cx - r + 2} ${cy - r - 9} Q ${cx} ${
@@ -857,9 +1402,13 @@ function renderHeadgear(
         fill: inkOutline,
       }),
       inkPath(
-        `M ${cx - r + 1} ${cy - 11} Q ${cx} ${cy - 6}, ${cx + r - 1} ${
+        `M ${round2(visorL + Math.min(0, visorProtrude))} ${
           cy - 11
-        } Q ${cx} ${cy - 13}, ${cx - r + 1} ${cy - 11} Z`,
+        } Q ${round2(cx + dirShift)} ${cy - 6}, ${round2(
+          visorR + Math.max(0, visorProtrude)
+        )} ${cy - 11} Q ${round2(cx + dirShift)} ${cy - 13}, ${round2(
+          visorL + Math.min(0, visorProtrude)
+        )} ${cy - 11} Z`,
         '#2B2420',
         { strokeWidth: 2 }
       )
@@ -885,9 +1434,11 @@ function renderHeadgear(
         'stroke-width': 1.2,
       }),
       inkPath(
-        `M ${cx - r - 7} ${cy - 13} Q ${cx} ${cy - 15}, ${cx + r + 7} ${
-          cy - 13
-        } Q ${cx} ${cy - 11}, ${cx - r - 7} ${cy - 13} Z`,
+        `M ${cx - r - 7} ${cy - 13} Q ${round2(cx + dirShift)} ${
+          cy - 15
+        }, ${cx + r + 7} ${cy - 13} Q ${round2(cx + dirShift)} ${
+          cy - 11
+        }, ${cx - r - 7} ${cy - 13} Z`,
         '#232220',
         { strokeWidth: 2.4 }
       )
@@ -903,13 +1454,34 @@ function renderHeadgear(
         statYellow,
         { strokeWidth: 2.4 }
       ),
-      svgEl('circle', { cx: cx - 19, cy: round2(cy - r - 9), r: 2.4, fill: statYellow, stroke: inkOutline, 'stroke-width': 1.2 }),
-      svgEl('circle', { cx, cy: round2(cy - r - 13), r: 2.8, fill: stampRed, stroke: inkOutline, 'stroke-width': 1.2 }),
-      svgEl('circle', { cx: cx + 19, cy: round2(cy - r - 9), r: 2.4, fill: statYellow, stroke: inkOutline, 'stroke-width': 1.2 })
+      svgEl('circle', {
+        cx: cx - 19,
+        cy: round2(cy - r - 9),
+        r: 2.4,
+        fill: statYellow,
+        stroke: inkOutline,
+        'stroke-width': 1.2,
+      }),
+      svgEl('circle', {
+        cx,
+        cy: round2(cy - r - 13),
+        r: 2.8,
+        fill: stampRed,
+        stroke: inkOutline,
+        'stroke-width': 1.2,
+      }),
+      svgEl('circle', {
+        cx: cx + 19,
+        cy: round2(cy - r - 9),
+        r: 2.4,
+        fill: statYellow,
+        stroke: inkOutline,
+        'stroke-width': 1.2,
+      })
     );
   }
 
-  // Nation flag badge on front of helmet or peaked cap
+  // Nation flag badge positioned cleanly per facing angle
   if (
     flagCode &&
     (style === 'brodie' ||
@@ -919,11 +1491,18 @@ function renderHeadgear(
   ) {
     const flagY =
       style === 'peaked_cap' ? round2(cy - r - 4) : round2(cy - r + 2);
+    const patchShift =
+      facing.isSide
+        ? facing.dir * 8
+        : facing.isThreeQuarter
+        ? facing.dir * 10
+        : 0;
+    const patchW = facing.isSide ? 11 : 14;
     parts.push(
       renderFlag(flagCode, {
-        x: round2(cx - 7),
+        x: round2(cx - patchW / 2 + patchShift),
         y: flagY,
-        width: 14,
+        width: patchW,
         height: 9.5,
         borderWidth: 1.2,
         rx: 1.2,
@@ -936,118 +1515,265 @@ function renderHeadgear(
 
 export interface StickArmsOptions {
   state: CharacterState;
+  armPose?: ArmPose;
+  leftArmPose?: ArmPose;
+  rightArmPose?: ArmPose;
+  facingAngle?: FacingAngle;
   frameIndex?: number;
   fps?: number;
   shoulderY?: number;
   halfWidth?: number;
   holdingItem?: 'telegram' | 'pointer' | 'baton' | 'none';
+  /** Controls layering so `'facepalm'` arms render in front of the head */
+  layer?: 'all' | 'back' | 'front';
+}
+
+function defaultPosesFromState(state: CharacterState): {
+  left: ArmPose;
+  right: ArmPose;
+} {
+  switch (state) {
+    case 'pointing':
+      return { left: 'relaxed', right: 'pointing_forward' };
+    case 'saluting':
+      return { left: 'relaxed', right: 'salute' };
+    case 'holding_paper':
+      return { left: 'relaxed_out', right: 'holding_paper' };
+    case 'marching':
+      return { left: 'running_pump', right: 'running_pump' };
+    case 'talking':
+      return { left: 'relaxed_out', right: 'pointing_up' };
+    case 'idle':
+    default:
+      return { left: 'relaxed', right: 'relaxed' };
+  }
+}
+
+interface ArmCurveSpec {
+  d: string;
+  handX: number;
+  handY: number;
+}
+
+function buildArmCurve(
+  side: -1 | 1,
+  pose: ArmPose,
+  sx: number,
+  sy: number,
+  timeSec: number,
+  facing: FacingMetrics
+): ArmCurveSpec {
+  const talkSway = oscillate(timeSec, 0.45, 3.5, side < 0 ? 0.15 : 0);
+  const franticWave = oscillate(timeSec, 0.24, 9, side < 0 ? 0.1 : 0);
+  const runPump = oscillate(timeSec, 0.34, 13, side < 0 ? 0.17 : 0);
+  // Flip reach direction smoothly if character is in pure side profile
+  const dirBias = facing.isSide ? facing.dir : side;
+
+  switch (pose) {
+    case 'relaxed_out': {
+      const ex = round2(sx + side * 12);
+      const ey = round2(sy + 12);
+      const hx = round2(sx + side * 16);
+      const hy = round2(sy + 26 + talkSway * 0.4);
+      return { d: `M ${sx} ${sy} Q ${ex} ${ey}, ${hx} ${hy}`, handX: hx, handY: hy };
+    }
+    case 'head_scratch': {
+      const ex = round2(sx + side * 22);
+      const ey = round2(sy - 10);
+      const hx = round2(sx - side * 2 + facing.shiftX * 0.4);
+      const hy = round2(sy - 32);
+      return { d: `M ${sx} ${sy} Q ${ex} ${ey}, ${hx} ${hy}`, handX: hx, handY: hy };
+    }
+    case 'chin_think': {
+      const ex = round2(sx + side * 16);
+      const ey = round2(sy + 6);
+      const hx = round2(facing.shiftX * 0.5 + side * 4);
+      const hy = round2(sy - 13);
+      return { d: `M ${sx} ${sy} Q ${ex} ${ey}, ${hx} ${hy}`, handX: hx, handY: hy };
+    }
+    case 'hands_on_hips': {
+      const ex = round2(sx + side * 20);
+      const ey = round2(sy + 16);
+      const hx = round2(sx + side * 1);
+      const hy = round2(sy + 33);
+      return { d: `M ${sx} ${sy} Q ${ex} ${ey}, ${hx} ${hy}`, handX: hx, handY: hy };
+    }
+    case 'pointing_up': {
+      const ex = round2(sx + dirBias * 18);
+      const ey = round2(sy - 4);
+      const hx = round2(sx + dirBias * 14);
+      const hy = round2(sy - 28 + talkSway);
+      return { d: `M ${sx} ${sy} Q ${ex} ${ey}, ${hx} ${hy}`, handX: hx, handY: hy };
+    }
+    case 'pointing_forward': {
+      const ex = round2(sx + dirBias * 18);
+      const ey = round2(sy - 2);
+      const hx = round2(sx + dirBias * 33);
+      const hy = round2(sy - 9);
+      return { d: `M ${sx} ${sy} Q ${ex} ${ey}, ${hx} ${hy}`, handX: hx, handY: hy };
+    }
+    case 'frantic_wave': {
+      const ex = round2(sx + side * 20);
+      const ey = round2(sy - 14);
+      const hx = round2(sx + side * 18 + franticWave * 0.7);
+      const hy = round2(sy - 36 + Math.abs(franticWave) * 0.5);
+      return { d: `M ${sx} ${sy} Q ${ex} ${ey}, ${hx} ${hy}`, handX: hx, handY: hy };
+    }
+    case 'holding_paper': {
+      const ex = round2(sx + dirBias * 13);
+      const ey = round2(sy + 12);
+      const hx = round2(sx + dirBias * 20);
+      const hy = round2(sy + 2);
+      return { d: `M ${sx} ${sy} Q ${ex} ${ey}, ${hx} ${hy}`, handX: hx, handY: hy };
+    }
+    case 'holding_rifle': {
+      const hx = side < 0 ? round2(-4 + facing.shiftX * 0.4) : round2(10 + facing.shiftX * 0.4);
+      const hy = side < 0 ? round2(sy + 14) : round2(sy + 20);
+      const ex = round2(sx + side * 8);
+      const ey = round2(sy + 16);
+      return { d: `M ${sx} ${sy} Q ${ex} ${ey}, ${hx} ${hy}`, handX: hx, handY: hy };
+    }
+    case 'salute': {
+      const ex = round2(sx + side * 19);
+      const ey = round2(sy - 12);
+      const hx = round2(side * 10 + facing.shiftX * 0.5);
+      const hy = round2(sy - 37);
+      return { d: `M ${sx} ${sy} Q ${ex} ${ey}, ${hx} ${hy}`, handX: hx, handY: hy };
+    }
+    case 'facepalm': {
+      const ex = round2(sx + side * 18);
+      const ey = round2(sy - 9);
+      const hx = round2(facing.shiftX * 0.8 + side * 1.5);
+      const hy = round2(sy - 31);
+      return { d: `M ${sx} ${sy} Q ${ex} ${ey}, ${hx} ${hy}`, handX: hx, handY: hy };
+    }
+    case 'shrug': {
+      const ex = round2(sx + side * 12);
+      const ey = round2(sy + 18);
+      const hx = round2(sx + side * 24);
+      const hy = round2(sy + 2);
+      return { d: `M ${sx} ${sy} Q ${ex} ${ey}, ${hx} ${hy}`, handX: hx, handY: hy };
+    }
+    case 'running_pump': {
+      const ex = round2(sx + dirBias * 14);
+      const ey = round2(sy + 14 + runPump * 0.5);
+      const hx = round2(sx + dirBias * 18);
+      const hy = round2(sy + 3 + runPump);
+      return { d: `M ${sx} ${sy} Q ${ex} ${ey}, ${hx} ${hy}`, handX: hx, handY: hy };
+    }
+    case 'relaxed':
+    default: {
+      const ex = round2(sx + side * 7);
+      const ey = round2(sy + 13);
+      const hx = round2(sx + side * 9);
+      const hy = round2(sy + 25);
+      return { d: `M ${sx} ${sy} Q ${ex} ${ey}, ${hx} ${hy}`, handX: hx, handY: hy };
+    }
+  }
 }
 
 /**
- * Renders crisp OverSimplified stick arms + small peach hands for all 6 CharacterState poses.
+ * Renders expressive quadratic-Bezier OverSimplified arms + peach hands supporting all 14 `ArmPose`
+ * values, independent `leftArmPose`/`rightArmPose`, and all 5 `facingAngle` orientations.
  */
 export function renderStickArms(opts: StickArmsOptions): string {
   const {
     state,
+    armPose,
+    leftArmPose,
+    rightArmPose,
+    facingAngle = 'front',
     frameIndex = 0,
     fps = TOKENS.timing.fps,
     shoulderY = -38,
     halfWidth = 18,
     holdingItem = 'none',
+    layer = 'all',
   } = opts;
+
+  const facing = getFacingMetrics(facingAngle);
+  const scaledHalfW = round2(halfWidth * facing.torsoWidthScale);
+  const defaults = defaultPosesFromState(state);
+  const resolvedLeft = leftArmPose ?? armPose ?? defaults.left;
+  const resolvedRight = rightArmPose ?? armPose ?? defaults.right;
+
+  const includeLeft =
+    layer === 'all' ||
+    (layer === 'front' ? resolvedLeft === 'facepalm' : resolvedLeft !== 'facepalm');
+  const includeRight =
+    layer === 'all' ||
+    (layer === 'front' ? resolvedRight === 'facepalm' : resolvedRight !== 'facepalm');
+
+  if (!includeLeft && !includeRight) {
+    return '';
+  }
 
   const { inkOutline, skinPeach, envelopeCream, waxRed } = TOKENS.colors;
   const timeSec = frameIndex / Math.max(1, fps);
-  const swing =
-    state === 'marching'
-      ? oscillate(timeSec, 0.55, 11)
-      : state === 'talking'
-      ? oscillate(timeSec, 0.45, 5)
-      : 0;
+
+  const lx0 = -scaledHalfW;
+  const rx0 = scaledHalfW;
+
+  const leftSpec = buildArmCurve(-1, resolvedLeft, lx0, shoulderY, timeSec, facing);
+  const rightSpec = buildArmCurve(1, resolvedRight, rx0, shoulderY, timeSec, facing);
 
   const parts: string[] = [];
-  const lx0 = -halfWidth;
-  const rx0 = halfWidth;
-
-  let lx1 = round2(lx0 - 11);
-  let ly1 = round2(shoulderY + 20 + swing);
-  let rx1 = round2(rx0 + 11);
-  let ry1 = round2(shoulderY + 20 - swing);
-
-  if (state === 'pointing') {
-    rx1 = round2(rx0 + 26);
-    ry1 = round2(shoulderY - 8);
-    lx1 = round2(lx0 - 10);
-    ly1 = round2(shoulderY + 18);
-  } else if (state === 'saluting') {
-    rx1 = round2(11);
-    ry1 = round2(shoulderY - 38);
-    lx1 = round2(lx0 - 9);
-    ly1 = round2(shoulderY + 21);
-  } else if (state === 'talking') {
-    rx1 = round2(rx0 + 16);
-    ry1 = round2(shoulderY + 4 + swing);
-    lx1 = round2(lx0 - 14);
-    ly1 = round2(shoulderY + 8 - swing);
-  } else if (state === 'holding_paper') {
-    rx1 = round2(rx0 + 14);
-    ry1 = round2(shoulderY + 8);
-    lx1 = round2(lx0 + 6);
-    ly1 = round2(shoulderY + 10);
+  if (includeLeft) {
+    parts.push(
+      svgEl('path', {
+        d: leftSpec.d,
+        fill: 'none',
+        ...inkStrokeAttrs({ strokeWidth: 3.6 }),
+      })
+    );
+  }
+  if (includeRight) {
+    parts.push(
+      svgEl('path', {
+        d: rightSpec.d,
+        fill: 'none',
+        ...inkStrokeAttrs({ strokeWidth: 3.6 }),
+      })
+    );
   }
 
-  // Left arm (bent elbow for saluting/holding/talking or clean stick curve)
-  const leftPath =
-    state === 'talking'
-      ? `M ${lx0} ${shoulderY} Q ${lx0 - 12} ${shoulderY + 14}, ${lx1} ${ly1}`
-      : `M ${lx0} ${shoulderY} L ${lx1} ${ly1}`;
+  // Held paper / telegram on whichever arm is holding_paper (preferring right if symmetric)
+  const paperHand =
+    includeRight && resolvedRight === 'holding_paper'
+      ? rightSpec
+      : includeLeft && resolvedLeft === 'holding_paper'
+      ? leftSpec
+      : null;
 
-  const rightPath =
-    state === 'saluting'
-      ? `M ${rx0} ${shoulderY} L ${rx0 + 12} ${shoulderY - 14} L ${rx1} ${ry1}`
-      : state === 'talking'
-      ? `M ${rx0} ${shoulderY} Q ${rx0 + 12} ${shoulderY + 12}, ${rx1} ${ry1}`
-      : `M ${rx0} ${shoulderY} L ${rx1} ${ry1}`;
-
-  parts.push(
-    svgEl('path', {
-      d: leftPath,
-      fill: 'none',
-      ...inkStrokeAttrs({ strokeWidth: 3.6 }),
-    }),
-    svgEl('path', {
-      d: rightPath,
-      fill: 'none',
-      ...inkStrokeAttrs({ strokeWidth: 3.6 }),
-    })
-  );
-
-  // Optional held telegram / pointer / baton
-  if (state === 'holding_paper' || holdingItem === 'telegram') {
+  if (paperHand || (includeRight && holdingItem === 'telegram')) {
+    const target = paperHand ?? rightSpec;
     parts.push(
       svgEl(
         'g',
-        { transform: svgTransform({ x: rx1, y: ry1, rotate: -14 }) },
+        {
+          'data-part': 'held-telegram',
+          transform: svgTransform({ x: target.handX, y: target.handY, rotate: -14 }),
+        },
         [
           svgEl('rect', {
             x: -8,
-            y: -14,
-            width: 22,
-            height: 15,
+            y: -15,
+            width: 24,
+            height: 16,
             rx: 1.5,
             fill: envelopeCream,
             ...inkStrokeAttrs({ strokeWidth: 1.8 }),
           }),
           svgEl('path', {
-            d: 'M -8 -14 L 3 -6 L 14 -14',
+            d: 'M -8 -15 L 4 -6 L 16 -15',
             fill: 'none',
             stroke: inkOutline,
             'stroke-width': 1.4,
           }),
           svgEl('circle', {
-            cx: 3,
+            cx: 4,
             cy: -6,
-            r: 2.6,
+            r: 2.7,
             fill: waxRed,
             stroke: inkOutline,
             'stroke-width': 1,
@@ -1055,25 +1781,31 @@ export function renderStickArms(opts: StickArmsOptions): string {
         ]
       )
     );
-  } else if (holdingItem === 'pointer' && state === 'pointing') {
+  } else if (
+    includeRight &&
+    holdingItem === 'pointer' &&
+    (resolvedRight === 'pointing_forward' || resolvedRight === 'pointing_up')
+  ) {
+    const dirSign = facing.isSide ? facing.dir : 1;
     parts.push(
       svgEl('line', {
-        x1: rx1,
-        y1: ry1,
-        x2: round2(rx1 + 22),
-        y2: round2(ry1 - 12),
+        x1: rightSpec.handX,
+        y1: rightSpec.handY,
+        x2: round2(rightSpec.handX + dirSign * 22),
+        y2: round2(rightSpec.handY - 12),
         stroke: '#5C3A21',
         'stroke-width': 2.6,
         'stroke-linecap': 'round',
       })
     );
-  } else if (holdingItem === 'baton') {
+  } else if (includeRight && holdingItem === 'baton') {
+    const dirSign = facing.isSide ? facing.dir : 1;
     parts.push(
       svgEl('line', {
-        x1: rx1,
-        y1: ry1,
-        x2: round2(rx1 + 14),
-        y2: round2(ry1 - 10),
+        x1: rightSpec.handX,
+        y1: rightSpec.handY,
+        x2: round2(rightSpec.handX + dirSign * 14),
+        y2: round2(rightSpec.handY - 10),
         stroke: TOKENS.colors.statYellow,
         'stroke-width': 3,
         'stroke-linecap': 'round',
@@ -1081,27 +1813,73 @@ export function renderStickArms(opts: StickArmsOptions): string {
     );
   }
 
-  // Hands
-  parts.push(
-    svgEl('circle', {
-      cx: lx1,
-      cy: ly1,
-      r: 3.8,
+  const renderHand = (spec: ArmCurveSpec, pose: ArmPose, side: -1 | 1): string => {
+    if (pose === 'facepalm') {
+      return svgEl(
+        'g',
+        {
+          'data-part': 'facepalm-hand',
+          transform: svgTransform({ x: spec.handX, y: spec.handY, rotate: side * -12 }),
+        },
+        [
+          svgEl('ellipse', {
+            cx: 0,
+            cy: -1,
+            rx: 5.2,
+            ry: 6.6,
+            fill: skinPeach,
+            stroke: inkOutline,
+            'stroke-width': 1.9,
+          }),
+          svgEl('line', {
+            x1: -1.8,
+            y1: -6.5,
+            x2: -1.8,
+            y2: -2.2,
+            stroke: inkOutline,
+            'stroke-width': 1.2,
+            'stroke-linecap': 'round',
+          }),
+          svgEl('line', {
+            x1: 1.6,
+            y1: -6.5,
+            x2: 1.6,
+            y2: -2.2,
+            stroke: inkOutline,
+            'stroke-width': 1.2,
+            'stroke-linecap': 'round',
+          }),
+        ]
+      );
+    }
+    const r = pose === 'shrug' ? 4.3 : 3.8;
+    return svgEl('circle', {
+      cx: spec.handX,
+      cy: spec.handY,
+      r,
       fill: skinPeach,
       stroke: inkOutline,
       'stroke-width': 1.8,
-    }),
-    svgEl('circle', {
-      cx: rx1,
-      cy: ry1,
-      r: 3.8,
-      fill: skinPeach,
-      stroke: inkOutline,
-      'stroke-width': 1.8,
-    })
-  );
+    });
+  };
 
-  return svgEl('g', { 'data-part': 'arms' }, parts);
+  if (includeLeft) {
+    parts.push(renderHand(leftSpec, resolvedLeft, -1));
+  }
+  if (includeRight) {
+    parts.push(renderHand(rightSpec, resolvedRight, 1));
+  }
+
+  return svgEl(
+    'g',
+    {
+      'data-part': 'arms',
+      'data-arm-layer': layer !== 'all' ? layer : undefined,
+      'data-left-arm': includeLeft ? resolvedLeft : undefined,
+      'data-right-arm': includeRight ? resolvedRight : undefined,
+    },
+    parts
+  );
 }
 
 /**

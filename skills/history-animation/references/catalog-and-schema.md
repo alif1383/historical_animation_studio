@@ -9,15 +9,17 @@
 
 | `CharacterKind` | Renderer | File | Description |
 |---|---|---|---|
-| `'soldier'` | `renderHistoricalSoldier` | `src/assets/characters/historicalSoldier.ts` | OverSimplified/MapLore soldier (`+X` facing) with configurable `uniformColor`, `helmetStyle` (`brodie`, `stahlhelm`, `polish_wz31`, `campaign`, `none`), helmet & shoulder `flagCode` patches, rifle/bayonet, and `squadCount` (`1..3` side-by-side). |
-| `'officer'` | `renderHistoricalOfficer` | `src/assets/characters/historicalOfficer.ts` | Suit/tunic with `tieColor`, lapel `flagCode` pin, `glasses`, `mustache`, `hairStyle` (`side_part`, `slick`, `bald`, `short`), `hairColor`, stick arms, and optional telegram (`holding_paper`) or pointer (`pointing`). |
-| `'leader'` | `renderHistoricalLeader` | `src/assets/characters/historicalLeader.ts` | Historical monarch/statesperson/commander with `peaked_cap`, `top_hat`, `crown`, or hair, frock coat/uniform, sash, and medals. |
+| `'soldier'` | `renderHistoricalSoldier` | `src/assets/characters/historicalSoldier.ts` | OverSimplified/MapLore soldier (`+X` facing) with configurable `uniformColor`, `helmetStyle` (`brodie`, `stahlhelm`, `polish_wz31`, `campaign`, `none`), helmet & shoulder `flagCode` patches, angled crossed rifles, `squadCount` (`1..3` with multi-angle staging `'three_quarter_right'` / `'front'` / `'three_quarter_left'`), `facingAngle`, `armPose`, `leftArmPose`/`rightArmPose`, and `headTilt`. |
+| `'officer'` | `renderHistoricalOfficer` | `src/assets/characters/historicalOfficer.ts` | Tailored tunic/suit with lapel collar, breast pockets, buttons, `tieColor`, lapel `flagCode` pin, `glasses`, `mustache`, `hairStyle` (`side_part`, `slick`, `bald`, `short`), `hairColor`, multi-angle `facingAngle`, curved Bezier `armPose`/`leftArmPose`/`rightArmPose`, `headTilt`, and optional telegram (`holding_paper`) or pointer (`pointing`). |
+| `'leader'` | `renderHistoricalLeader` | `src/assets/characters/historicalLeader.ts` | Historical monarch/statesperson/commander with `peaked_cap`, `top_hat`, `crown`, or hair, frock coat/uniform, sash, medals, `facingAngle`, `armPose`/`leftArmPose`/`rightArmPose`, and `headTilt`. |
 | `'crowd_formation'` | `renderCrowdFormation` | `src/assets/characters/crowdFormation.ts` | Perspective rows of soldiers (`squadCount`) plus optional tiny `comparisonSoldier` with ground shadow for troop-scale infographics (`28,000` vs `40,000`). |
 
 **`CharacterState` (6 states)**: `'idle' | 'talking' | 'pointing' | 'marching' | 'saluting' | 'holding_paper'`  
-**`CharacterExpression` (7 expressions)**: `'neutral' | 'angry' | 'worried' | 'determined' | 'shocked' | 'smug' | 'sad'`  
+**`FacingAngle` (5 angles)**: `'front' | 'three_quarter_right' | 'three_quarter_left' | 'side_right' | 'side_left'`  
+**`ArmPose` (14 expressive curved Bezier poses)**: `'relaxed' | 'relaxed_out' | 'head_scratch' | 'chin_think' | 'hands_on_hips' | 'pointing_up' | 'pointing_forward' | 'frantic_wave' | 'holding_paper' | 'holding_rifle' | 'salute' | 'facepalm' | 'shrug' | 'running_pump'`  
+**`CharacterExpression` (14 emotions)**: `'neutral' | 'angry' | 'worried' | 'determined' | 'shocked' | 'smug' | 'sad' | 'squint_suspicious' | 'deadpan_squint' | 'skeptical' | 'panic' | 'awkward_sweat' | 'excited' | 'facepalm_groan'`  
 **`HelmetStyle` (8 styles)**: `'brodie' | 'stahlhelm' | 'polish_wz31' | 'campaign' | 'peaked_cap' | 'top_hat' | 'crown' | 'none'`  
-**Speech Anchors (`CHARACTER_SPEECH_ANCHORS`)**: `soldier: { x: 0, y: -116 }`, `officer: { x: 0, y: -124 }`, `leader: { x: 0, y: -132 }` (`-144` for `top_hat`, `-138` for `crown` via `getCharacterSpeechAnchor`), `crowd_formation: { x: 0, y: -138 }`.
+**Speech Anchors (`CHARACTER_SPEECH_ANCHORS`)**: `soldier: { x: 0, y: -116 }`, `officer: { x: 0, y: -124 }`, `leader: { x: 0, y: -132 }` (`-144` for `top_hat`, `-138` for `crown` via `getCharacterSpeechAnchor`), `crowd_formation: { x: 0, y: -138 }`. Note: `renderer.ts` automatically clamps speech bubble `x`/`y` within the `540×960` stage margins.
 
 ---
 
@@ -26,7 +28,7 @@
 | `BackdropKind` | Renderer | File | Key Options |
 |---|---|---|---|
 | `'wooden_barracks'` | `renderWoodenBarracks` | `src/assets/backdrops/woodenBarracks.ts` | A-frame wooden planks, floor grid, night window with optional crescent moon (`showMoon`). |
-| `'war_room_office'` | `renderWarRoomOffice` | `src/assets/backdrops/warRoomOffice.ts` | Sage-green wall & wainscoting, wooden floorboards, twin filing cabinets, Morse chalkboard (`wallLabel`), hanging wax envelopes (`showEnvelopes`), wall flag (`wallFlagCode`). |
+| `'war_room_office'` | `renderWarRoomOffice` | `src/assets/backdrops/warRoomOffice.ts` | Sage-green wall & wainscoting, wooden floorboards, twin 4-drawer grey filing cabinets grouped on the right wall, upper-left Morse chalkboard (`wallLabel`), hanging wax envelopes (`showEnvelopes`), far-right wall flag (`wallFlagCode`), leaving open foreground for hero-scale figures. |
 | `'infographic_backdrop'` | `renderInfographicBackdrop` | `src/assets/backdrops/infographicBackdrop.ts` | Clean white/studio graphic stage for troop counts and scale callouts. |
 | `'diplomatic_hall'` | `renderDiplomaticHall` | `src/assets/backdrops/diplomaticHall.ts` | Wood-paneled treaty hall with framed map, treaty table, and optional `wallFlagCode`. |
 | `'solid'` | `renderBackdrop` | `src/assets/backdrops/index.ts` | Full-stage solid fill (`primaryColor`). |
@@ -57,6 +59,16 @@ Helpers: `normalizeFlagCode(code)`, `renderFlag(code, opts?)`, `renderWallFlagpo
 
 ```typescript
 export type EasingKind = 'linear' | 'easeOutCubic' | 'easeInOutCubic' | 'easeOutBack';
+export type FacingAngle = 'front' | 'three_quarter_right' | 'three_quarter_left' | 'side_right' | 'side_left';
+export type ArmPose =
+  | 'relaxed' | 'relaxed_out' | 'head_scratch' | 'chin_think'
+  | 'hands_on_hips' | 'pointing_up' | 'pointing_forward' | 'frantic_wave'
+  | 'holding_paper' | 'holding_rifle' | 'salute' | 'facepalm'
+  | 'shrug' | 'running_pump';
+export type CharacterExpression =
+  | 'neutral' | 'angry' | 'worried' | 'determined' | 'shocked' | 'smug' | 'sad'
+  | 'squint_suspicious' | 'deadpan_squint' | 'skeptical' | 'panic'
+  | 'awkward_sweat' | 'excited' | 'facepalm_groan';
 
 export interface BaseSceneNode {
   id: string;
@@ -92,6 +104,19 @@ export type AudioCueKind =
   | 'whoosh' | 'stamp_slam' | 'pop' | 'morse_beep'
   | 'plane_propeller' | 'artillery_boom' | 'drum_roll' | 'march_snare'
   | 'paper_rustle' | 'typewriter_tick' | 'tension_pulse' | 'victory_brass';
+
+export interface CharacterActingFields {
+  facingAngle?: FacingAngle;
+  armPose?: ArmPose;
+  leftArmPose?: ArmPose;
+  rightArmPose?: ArmPose;
+  headTilt?: number;
+  expression?: CharacterExpression;
+  isSpeaking?: boolean;
+  speechText?: string;
+  speechStyle?: 'speech' | 'thought';
+  speechTail?: 'bottom-center' | 'bottom-left' | 'bottom-right';
+}
 
 export interface SceneDefinition {
   id: string;

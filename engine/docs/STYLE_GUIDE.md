@@ -94,9 +94,13 @@ Always import from `TOKENS.colors` — never hardcode hex colors in scenes, maps
 
 ---
 
-## 4. Continuity, Geography & Proportional Scale Rules
+## 4. Continuity, Action Blocking, Comedic Beats & Hero Proportions
 - **Location-Driven Backdrops**: Switch between `map` layers and interior backdrops (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`) on every beat location jump (`hold: true` for instant comic cuts).
+- **Action Blocking & `1.5s–3.5s` Quick-Cut Cadence**: Never park a character motionless for `> 3–4s`; use physical runs/entrances, `facingAngle` turns (`front`, `three_quarter_right`, `three_quarter_left`, `side_right`, `side_left`), curved Bezier `armPose` shifts (14 poses), `headTilt`, and `1–2` comedic *OverSimplified* reaction close-ups (`deadpan_squint`, `squint_suspicious`, `panic`, `skeptical`, `facepalm_groan`, `head_scratch`, `shrug`) per Short.
 - **Accurate World Maps**: Always render real geography from `src/map/` (`worldCountries`, `worldCities`, `HISTORICAL_CITIES_SUPPLEMENT`, `customRegions` in `[lat, lon][]`) rather than hand-drawing approximate country shapes.
-- **8 FPS Speaking Mouth Sync**: Animate `isSpeaking` + `mouthFrameIndex` for every on-screen speaking character across their exact voiceover window and close the mouth when silent.
-- **Canonical `+X` Facing**: Characters face right (`+X`) at `flipX: false` and left (`-X`) at `flipX: true`; speech/thought bubbles anchor cleanly via `CHARACTER_SPEECH_ANCHORS` without flipping text.
-- **Proportional Scale Baseline**: Relative to standard `~150–190px` screen-height historical rigs on `540×960`, keep desks/tables waist-high, filing cabinets & doorways taller than characters, squad formations cleanly spaced, and perspective `crowd_formation` troops visibly contrasting against optional `comparisonSoldier` scale figures.
+- **8 FPS Speaking Mouth Sync**: Animate `isSpeaking` + `mouthFrameIndex` for every on-screen speaking character across all 5 `facingAngle` views and 14 expressions during their exact voiceover window and close the mouth when silent.
+- **Canonical `+X` Facing & Clamped Speech Bubbles**: Characters face right (`+X`) at `flipX: false` and left (`-X`) at `flipX: true`; speech/thought bubbles anchor cleanly via `CHARACTER_SPEECH_ANCHORS` and auto-clamp inside `540×960` stage edges without flipping text.
+- **Hero Vertical Shorts Proportion Baseline (`540×960`)**:
+  - **Single Foreground Hero (Interior)**: `38%–48%` of stage height (`~360–460px` tall; `scale: 2.8–3.3`), reaching `~3/4` height of 4-drawer filing cabinets placed along the side wall.
+  - **Foreground Trio / Squad**: `36%–45%` of stage height (`scale: 2.5–3.0`) spanning `75%–88%` of stage width.
+  - **Comedic / Dramatic Reaction Close-Up**: Face & upper torso fill `55%–75%` of the frame (`camera zoom: 1.5–1.95, hold: true`).

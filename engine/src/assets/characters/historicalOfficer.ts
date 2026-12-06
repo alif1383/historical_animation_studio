@@ -1,7 +1,9 @@
 import { TOKENS } from '../../theme/tokens';
-import { inkStrokeAttrs, svgEl, svgTransform } from '../../engine/svgUtils';
+import { oscillate } from '../../engine/clock';
+import { inkStrokeAttrs, round2, svgEl, svgTransform } from '../../engine/svgUtils';
 import type { CharacterRenderOptions } from './types';
 import {
+  getFacingMetrics,
   renderOverSimplifiedHead,
   renderOverSimplifiedTorso,
   renderStickArms,
@@ -10,8 +12,9 @@ import {
 
 /**
  * Renders an OverSimplified / MapLore diplomatic/intelligence officer (`'officer'`):
- * suit/tunic with tie, lapel flag pin, optional round glasses, hair style, mustache,
- * gesturing stick arms, and optional held telegram/pointer.
+ * tailored tunic with lapels, breast pockets, buttons, tie, lapel flag pin,
+ * optional round glasses, hair style, mustache, multi-angle orientation,
+ * expressive curved arms, and head tilt.
  */
 export function renderHistoricalOfficer(
   options: CharacterRenderOptions
@@ -19,6 +22,11 @@ export function renderHistoricalOfficer(
   const {
     state,
     expression = 'neutral',
+    facingAngle = 'front',
+    armPose,
+    leftArmPose,
+    rightArmPose,
+    headTilt = 0,
     frameIndex = 0,
     fps = TOKENS.timing.fps,
     flagCode,
@@ -32,61 +40,81 @@ export function renderHistoricalOfficer(
     isSpeaking = false,
   } = options;
 
+  const facing = getFacingMetrics(facingAngle);
   const mouthFrameIndex = resolveMouthFrameIndex(
     options.mouthFrameIndex,
     frameIndex,
     fps
   );
 
+  const timeSec = frameIndex / Math.max(1, fps);
+  const isRunning = armPose === 'running_pump' || state === 'marching';
+  const legSwing = isRunning ? oscillate(timeSec, 0.34, 18) : 0;
+  const runBob = isRunning ? Math.abs(oscillate(timeSec, 0.34, 3)) : 0;
+
   // Ground shadow
   const shadow = svgEl('ellipse', {
     cx: 0,
     cy: 2,
-    rx: 21,
+    rx: round2(21 * facing.torsoWidthScale),
     ry: 5.5,
     fill: '#000000',
     opacity: 0.2,
   });
 
-  // Tailored trousers & dress shoes
+  // Tailored trousers & dress shoes adapted to facingAngle
+  const legOffset = facing.isSide ? 5 : 8.5;
+  const shoeShift = facing.dir < 0 ? -7 : -5;
   const legs = svgEl('g', { 'data-part': 'officer-legs' }, [
-    svgEl('rect', {
-      x: -13,
-      y: -24,
-      width: 9,
-      height: 20,
-      rx: 2,
-      fill: uniformColor,
-      ...inkStrokeAttrs({ strokeWidth: 2.3 }),
-    }),
-    svgEl('rect', {
-      x: 4,
-      y: -24,
-      width: 9,
-      height: 20,
-      rx: 2,
-      fill: uniformColor,
-      ...inkStrokeAttrs({ strokeWidth: 2.3 }),
-    }),
-    svgEl('rect', {
-      x: -14,
-      y: -5,
-      width: 12,
-      height: 5.5,
-      rx: 2,
-      fill: TOKENS.colors.inkOutline,
-    }),
-    svgEl('rect', {
-      x: 3,
-      y: -5,
-      width: 12,
-      height: 5.5,
-      rx: 2,
-      fill: TOKENS.colors.inkOutline,
-    }),
+    svgEl(
+      'g',
+      { transform: svgTransform({ x: -legOffset, y: -24, rotate: legSwing }) },
+      [
+        svgEl('rect', {
+          x: -4.5,
+          y: 0,
+          width: 9,
+          height: 20,
+          rx: 2,
+          fill: uniformColor,
+          ...inkStrokeAttrs({ strokeWidth: 2.3 }),
+        }),
+        svgEl('rect', {
+          x: shoeShift,
+          y: 19,
+          width: 12,
+          height: 5.5,
+          rx: 2,
+          fill: TOKENS.colors.inkOutline,
+        }),
+      ]
+    ),
+    svgEl(
+      'g',
+      { transform: svgTransform({ x: legOffset, y: -24, rotate: -legSwing }) },
+      [
+        svgEl('rect', {
+          x: -4.5,
+          y: 0,
+          width: 9,
+          height: 20,
+          rx: 2,
+          fill: uniformColor,
+          ...inkStrokeAttrs({ strokeWidth: 2.3 }),
+        }),
+        svgEl('rect', {
+          x: shoeShift,
+          y: 19,
+          width: 12,
+          height: 5.5,
+          rx: 2,
+          fill: TOKENS.colors.inkOutline,
+        }),
+      ]
+    ),
   ]);
 
-  // Suit torso with white shirt, tie & circular lapel flag pin
+  // Tailored tunic torso with lapels, breast pockets, buttons, tie & circular lapel flag pin
   const torso = renderOverSimplifiedTorso({
     x: 0,
     y: -22,
@@ -94,31 +122,45 @@ export function renderHistoricalOfficer(
     height: 48,
     color: uniformColor,
     tieColor,
+    lapels: true,
+    pockets: true,
+    buttons: true,
     lapelFlagCode: flagCode,
-    buttons: false,
+    facingAngle,
   });
 
-  // Gesturing stick arms + optional telegram/pointer
-  const arms = renderStickArms({
+  // Expressive curved Bezier arms + optional telegram/pointer
+  const armOpts = {
     state,
+    armPose,
+    leftArmPose,
+    rightArmPose,
+    facingAngle,
     frameIndex,
     fps,
     shoulderY: -62,
     halfWidth: 19,
     holdingItem:
-      state === 'holding_paper'
-        ? 'telegram'
+      state === 'holding_paper' ||
+      armPose === 'holding_paper' ||
+      leftArmPose === 'holding_paper' ||
+      rightArmPose === 'holding_paper'
+        ? ('telegram' as const)
         : state === 'pointing'
-        ? 'pointer'
-        : 'none',
-  });
+        ? ('pointer' as const)
+        : ('none' as const),
+  };
+  const backArms = renderStickArms({ ...armOpts, layer: 'back' });
+  const frontArms = renderStickArms({ ...armOpts, layer: 'front' });
 
-  // Circular peach gradient head + glasses / mustache / hair / 8 FPS mouth
+  // Circular peach gradient head + glasses / mustache / hair / 8 FPS mouth / headTilt
   const head = renderOverSimplifiedHead({
     cx: 0,
     cy: -91,
     radius: 22,
     expression,
+    facingAngle,
+    headTilt,
     isSpeaking,
     mouthFrameIndex,
     frameIndex,
@@ -137,8 +179,9 @@ export function renderHistoricalOfficer(
     {
       'data-character': 'officer',
       'data-state': state,
-      transform: svgTransform({}),
+      'data-facing': facingAngle,
+      transform: runBob !== 0 ? svgTransform({ y: -runBob }) : undefined,
     },
-    [shadow, legs, torso, arms, head]
+    [shadow, legs, torso, backArms, head, frontArms]
   );
 }

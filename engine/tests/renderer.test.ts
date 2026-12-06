@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { renderCharacter } from '../src/assets';
 import { renderEngineDefs } from '../src/engine/filters';
 import { evaluateAndRenderScene, renderSceneToSvg } from '../src/engine/renderer';
+import type { ArmPose, CharacterExpression, FacingAngle } from '../src/engine/schema';
 import { WARSAW_AIRLIFT_1944_SCENE, ZIMMERMANN_TELEGRAM_SCENE } from '../src/scenes';
 import { TOKENS } from '../src/theme/tokens';
 
@@ -48,10 +50,13 @@ describe('Crisp Vector 9:16 Renderer & Showcase Scenes', () => {
     const beat2Narrator = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, 11.0);
     expect(beat2Narrator).toContain('LONDON');
     expect(beat2Narrator).toContain('BRITISH');
-    expect(beat2Narrator).not.toContain('GERMANY WANTS MEXICO TO INVADE!');
+    expect(beat2Narrator).not.toContain('INVADE THE U.S.!');
 
     const beat2Officer = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, 15.0);
-    expect(beat2Officer).toContain('GERMANY WANTS MEXICO TO INVADE!');
+    expect(beat2Officer).toContain('INVADE THE U.S.!');
+
+    const beat2Comedy = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, 17.8);
+    expect(beat2Comedy).toContain('british-boss');
 
     const beat3 = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, 28.5);
     expect(beat3).toContain('APRIL 6, 1917');
@@ -62,10 +67,10 @@ describe('Crisp Vector 9:16 Renderer & Showcase Scenes', () => {
   it('renders all 3 beats of warsaw-airlift-1944 cleanly across key timestamps', () => {
     const beat1Narrator = renderSceneToSvg(WARSAW_AIRLIFT_1944_SCENE, 7.0);
     expect(beat1Narrator).toContain('ARMY');
-    expect(beat1Narrator).not.toContain('WE HOLD WARSAW FOR POLAND!');
+    expect(beat1Narrator).not.toContain('WE HOLD WARSAW!');
 
     const beat1Soldier = renderSceneToSvg(WARSAW_AIRLIFT_1944_SCENE, 10.5);
-    expect(beat1Soldier).toContain('WE HOLD WARSAW FOR POLAND!');
+    expect(beat1Soldier).toContain('WE HOLD WARSAW!');
 
     const beat2 = renderSceneToSvg(WARSAW_AIRLIFT_1944_SCENE, 19.0);
     expect(beat2).toContain('28,000');
@@ -79,6 +84,85 @@ describe('Crisp Vector 9:16 Renderer & Showcase Scenes', () => {
     expect(beat3).toContain('WARSAW');
     expect(beat3).toContain('WANTED');
     expect(beat3).toContain('data-traveler="bomber_plane"');
+  });
+
+  it('supports all 5 facingAngles, 14 curved armPoses, 14 expressions, and neck-pivot headTilt', () => {
+    const angles: FacingAngle[] = [
+      'front',
+      'three_quarter_right',
+      'three_quarter_left',
+      'side_right',
+      'side_left',
+    ];
+    for (const facingAngle of angles) {
+      const svg = renderCharacter({
+        kind: 'officer',
+        state: 'talking',
+        facingAngle,
+        headTilt: 12,
+        glasses: true,
+        mustache: true,
+        isSpeaking: true,
+        mouthFrameIndex: 2,
+      });
+      expect(svg).toContain(`data-facing="${facingAngle}"`);
+      expect(svg).toContain('rotate(12');
+    }
+
+    const poses: ArmPose[] = [
+      'relaxed',
+      'relaxed_out',
+      'head_scratch',
+      'chin_think',
+      'hands_on_hips',
+      'pointing_up',
+      'pointing_forward',
+      'frantic_wave',
+      'holding_paper',
+      'holding_rifle',
+      'salute',
+      'facepalm',
+      'shrug',
+      'running_pump',
+    ];
+    for (const armPose of poses) {
+      const svg = renderCharacter({
+        kind: 'officer',
+        state: 'idle',
+        leftArmPose: armPose,
+        rightArmPose: armPose,
+        frameIndex: 4,
+      });
+      expect(svg).toContain('data-part="arms"');
+      expect(svg).toContain('<path');
+    }
+
+    const expressions: CharacterExpression[] = [
+      'neutral',
+      'angry',
+      'worried',
+      'determined',
+      'shocked',
+      'smug',
+      'sad',
+      'squint_suspicious',
+      'deadpan_squint',
+      'skeptical',
+      'panic',
+      'awkward_sweat',
+      'excited',
+      'facepalm_groan',
+    ];
+    for (const expression of expressions) {
+      const svg = renderCharacter({
+        kind: 'soldier',
+        state: 'idle',
+        expression,
+        squadCount: 1,
+        isSpeaking: false,
+      });
+      expect(svg).toContain('data-part="head"');
+    }
   });
 
   it('advances mouth frame index across 8 FPS steps when characters speak', () => {

@@ -56,6 +56,11 @@ function renderSingleNonMapNode(
         kind: node.kind,
         state: state.state ?? node.state,
         expression: state.expression ?? node.expression,
+        facingAngle: state.facingAngle ?? node.facingAngle,
+        armPose: state.armPose ?? node.armPose,
+        leftArmPose: state.leftArmPose ?? node.leftArmPose,
+        rightArmPose: state.rightArmPose ?? node.rightArmPose,
+        headTilt: state.headTilt ?? node.headTilt,
         frameIndex: frame.clock.frameIndex,
         mouthFrameIndex: frame.clock.mouthFrameIndex,
         fps: frame.clock.fps,
@@ -97,6 +102,35 @@ function renderSingleNonMapNode(
       });
     }
   }
+}
+
+function estimateSpeechBubbleSize(
+  text: string,
+  fontSize: number = TOKENS.typography.sizeBubble
+): { boxW: number; boxH: number; halfW: number; tailH: number } {
+  const lines = text.split('\n');
+  let maxLineWidth = fontSize * 2;
+  for (const line of lines) {
+    let units = 0;
+    for (const ch of Array.from(line)) {
+      if (ch === 'W' || ch === 'M') {
+        units += 0.98;
+      } else if (/[A-Z0-9]/.test(ch)) {
+        units += 0.74;
+      } else if (/[ ilI!.,':;|]/.test(ch)) {
+        units += 0.36;
+      } else {
+        units += 0.6;
+      }
+    }
+    maxLineWidth = Math.max(maxLineWidth, units * fontSize);
+  }
+  const lineHeight = round2(fontSize * 1.26);
+  const padX = Math.max(22, round2(fontSize * 1.3));
+  const padY = Math.max(12, round2(fontSize * 0.65));
+  const boxW = round2(Math.max(92, maxLineWidth + padX * 2));
+  const boxH = round2(Math.max(40, lines.length * lineHeight + padY * 1.4));
+  return { boxW, boxH, halfW: round2(boxW / 2), tailH: 16 };
 }
 
 function renderDateStampHud(
@@ -331,15 +365,33 @@ export function evaluateAndRenderScene(
           helmetStyle: node.helmetStyle,
           squadCount: node.squadCount,
         });
-        const headX = round2(
+        const rawHeadX = round2(
           nodeState.x +
             (nodeState.flipX ? -anchor.x : anchor.x) * nodeState.scale
         );
-        const headY = round2(nodeState.y + anchor.y * nodeState.scale);
+        const rawHeadY = round2(nodeState.y + anchor.y * nodeState.scale);
         const speechStyle =
           nodeState.speechStyle ?? node.speechStyle ?? 'speech';
         const speechTail =
           nodeState.speechTail ?? node.speechTail ?? 'bottom-center';
+
+        const bubbleMargin = speechStyle === 'thought' ? 20 : 16;
+        const { boxH, halfW, tailH } = estimateSpeechBubbleSize(
+          speechText,
+          TOKENS.typography.sizeBubble
+        );
+        const minBubbleX = round2(bubbleMargin + halfW);
+        const maxBubbleX = round2(width - bubbleMargin - halfW);
+        const headX =
+          minBubbleX <= maxBubbleX
+            ? round2(Math.max(minBubbleX, Math.min(maxBubbleX, rawHeadX)))
+            : round2(width / 2);
+        const minBubbleY = round2(boxH + tailH + bubbleMargin);
+        const maxBubbleY = round2(height - bubbleMargin);
+        const headY =
+          minBubbleY <= maxBubbleY
+            ? round2(Math.max(minBubbleY, Math.min(maxBubbleY, rawHeadY)))
+            : rawHeadY;
 
         renderedSpeechBubbles.push(
           svgEl(

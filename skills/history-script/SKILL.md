@@ -28,25 +28,27 @@ Shorts viewers scroll away in under `2 seconds`. Never open with a slow fade-in,
 
 ### Historical Storytelling Principles
 - **Accuracy First**: Verify key dates, faction alignments, city locations, and troop/casualty figures before writing. Do not invent fake dates or misplace cities.
-- **Visual Variety Every `2–5` Seconds**: Alternate between **Map Beats** (faction colors, arrows, animated planes/ships, city markers), **Interior Dialogue Beats** (War Room, Diplomatic Hall, Barracks with speaking officers/leaders), and **Infographic Scale Beats** (`infographic_backdrop` + `crowd_formation` + `stat_counter` + tilted `stamp_banner`).
-- **Punchy Spoken Narration (`130–165` WPM)**: Write short, active, conversational sentences (`1–2` clauses per breath, zero academic filler). Let the narrator drive momentum while occasional historical figures deliver crisp 1-sentence punchlines.
+- **Mandatory Action Blocking & Quick-Cut Rule (`1.5s–3.5s` Visual Cadence)**: **Never** leave a lone character standing still talking for `> 3–4s`. Script continuous physical blocking—characters sprinting into an office with urgent news (`armPose: 'running_pump'` / `'holding_paper'`), whip-turns across `facingAngle` (`'side_right'` → `'three_quarter_right'` → `'front'`), expressive curved gestures (`'pointing_up'`, `'frantic_wave'`, `'head_scratch'`), and crisp `1.5s–3.5s` camera punch-ins or angle cuts—to maximize vertical Shorts retention.
+- **Mandatory Comedic / OverSimplified Humor Beats**: Every Short **MUST** include `1–2` punchy comedic beats (such as a sudden `hold: true` reaction close-up where a character reacts to an absurd historical blunder with `deadpan_squint`, `squint_suspicious`, `panic`, `skeptical`, or `facepalm_groan` + `headTilt` + `head_scratch` / `shrug` / `facepalm`).
+- **Visual Variety Every `1.5–3.5` Seconds**: Alternate rapidly between **Map Beats** (faction colors, arrows, animated planes/ships, city markers), **Interior Action/Dialogue Beats** (War Room, Diplomatic Hall, Barracks with moving/gesturing hero-scale figures), **Comedic Reaction Close-Ups**, and **Infographic Scale Beats** (`infographic_backdrop` + `crowd_formation` + `stat_counter` + tilted `stamp_banner`).
+- **Punchy Spoken Narration (`130–165` WPM)**: Write short, active, conversational sentences (`1–2` clauses per breath, zero academic filler). Let the narrator drive momentum while historical figures deliver crisp 1-sentence punchlines.
 - **Kinetic Yellow Subtitles (`1–3` Words Per Beat)**: Every narration/dialogue line must be paired with `SubtitleCue[]` (`1–3` uppercase words per flash, `#FFD426` bold italic with thick black outline) timed to the vocal cadence, kept clear of the bottom `150px` Shorts UI safe-zone.
 - **Top-Right Date/Era Stamps (`dateLabel`)**: Whenever the timeline jumps to a new date or era, set `dateLabel` (e.g., `'MARCH 1916 - FEB 1917'`, `'APRIL 6, 1917'`, `'AUGUST 1944'`) inside the top-right safe-zone (`x <= 450`, `y >= 110`).
 
 ---
 
-## 2. Continuity, Safe-Zones & Scale Rules (Bake Into the Script)
+## 2. Continuity, Safe-Zones & Hero Scale Rules (Bake Into the Script)
 
 1. **9:16 Vertical Framing (`540×960`) & Shorts Safe-Zones**:
    - Keep all essential map cities, arrows, faces, `dateLabel`, `stamp_banner`, and `subtitles` inside the safe region: `top >= 110px`, `bottom <= 810px` (`960 - 150`), `left >= 24px`, `right <= 450px` (`540 - 90` clears right-side Like/Comment/Share buttons).
 2. **Geographic Anchors Before Map Moves**:
    - Inspect `<workspace>/docs/MAP_CATALOG.md` (`skills/history-map/references/map-catalog.md`) to confirm exact ISO A3 codes (`USA`, `GBR`, `POL`, `DEU`, `MEX`, `RUS`/`USSR`, etc.), city IDs (`WARSAW`, `COLUMBUS, N.M.`, `LONDON`), and custom historical polygons (`customRegions`) when borders differ from modern borders (e.g., 1944 Axis-occupied Europe, 1914 Austria-Hungary).
 3. **Snappy Cuts & Zero Dead Air**:
-   - Use `hold: true` for instant OverSimplified-style comic cuts between locations/infographics (`0.0s` transition lag). Smooth `30 FPS` easing (`easeOutCubic`, `easeInOutCubic`, `easeOutBack`) is reserved for camera pans/zooms, arrow/plane progress, and counter pop-ins.
+   - Use `hold: true` for instant OverSimplified-style comic cuts between locations, reaction close-ups, and infographics (`0.0s` transition lag). Smooth `30 FPS` easing (`easeOutCubic`, `easeInOutCubic`, `easeOutBack`) is reserved for character sprints, camera pans/zooms, `headTilt` reactions, arrow/plane progress, and counter pop-ins.
 4. **Object & Unit Permanence**:
    - Never pop soldiers, planes, envelopes, or furniture in/out randomly mid-beat without a clear entrance, animation, or location cut.
-5. **Believable Proportional Scale**:
-   - Against standard `~150–190px` screen-height historical rigs on `540×960`, size desks/tables waist-high, filing cabinets & doorways taller than characters, and map planes/ships proportionally legible without burying city labels.
+5. **Hero Vertical Shorts Scale (`540×960`)**:
+   - Frame single interior hero characters at **`38%–48%` of stage height (`~360–460px` tall; `scale: 2.8–3.3`)**—reaching ~3/4 the height of 4-drawer filing cabinets—foreground 3-soldier squads at **`36%–45%` height (`scale: 2.5–3.0`)** spanning `75%–88%` of stage width, and comedic reaction close-ups (`zoom: 1.5–1.95, hold: true`) filling `55%–75%` of the frame with face and upper torso.
 
 ---
 
@@ -96,7 +98,7 @@ Inspect `<workspace>/docs/AUDIO_CATALOG.md` (or `skills/history-audio/references
 | Role / Node ID | Asset (`kind` / New File) | Voice (`--character` / `--voice`) | How They Should Sound (`--style`) | Notes (Scale / Helmet / Mouth) |
 | :--- | :--- | :--- | :--- | :--- |
 | `narrator` | *(off-screen)* | `--character shorts_narrator` | Fast, punchy, witty MapLore YouTube Shorts narrator | — |
-| `officer-uk` | `historical_officer` | `--character british_officer` (`Orus`) | Crisp British RP intelligence officer, urgent | `scale: 1.1`, `8 FPS` mouth sync |
+| `officer-uk` | `officer` | `--character british_officer` (`Iapetus`) | Crisp British RP intelligence officer, urgent | `scale: 2.9`, `three_quarter_right` → `front`, `head_scratch` / `panic` reaction, `8 FPS` mouth sync |
 
 ## Dynamic BGM & SFX Plan
 - **BGM**: Multi-section `scripts/sfx/<bgmName>.mjs` → `/audio/<bgm-name>.wav` (`tension` → `war march` → `climax brass`, ducked `0.25` under voice).

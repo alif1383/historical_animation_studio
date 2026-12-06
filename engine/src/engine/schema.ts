@@ -192,6 +192,29 @@ export type CharacterState =
   | 'saluting'
   | 'holding_paper';
 
+export type FacingAngle =
+  | 'front'
+  | 'three_quarter_right'
+  | 'three_quarter_left'
+  | 'side_right'
+  | 'side_left';
+
+export type ArmPose =
+  | 'relaxed'
+  | 'relaxed_out'
+  | 'head_scratch'
+  | 'chin_think'
+  | 'hands_on_hips'
+  | 'pointing_up'
+  | 'pointing_forward'
+  | 'frantic_wave'
+  | 'holding_paper'
+  | 'holding_rifle'
+  | 'salute'
+  | 'facepalm'
+  | 'shrug'
+  | 'running_pump';
+
 export type CharacterExpression =
   | 'neutral'
   | 'angry'
@@ -199,7 +222,14 @@ export type CharacterExpression =
   | 'determined'
   | 'shocked'
   | 'smug'
-  | 'sad';
+  | 'sad'
+  | 'squint_suspicious'
+  | 'deadpan_squint'
+  | 'skeptical'
+  | 'panic'
+  | 'awkward_sweat'
+  | 'excited'
+  | 'facepalm_groan';
 
 export type HelmetStyle =
   | 'brodie'
@@ -216,6 +246,16 @@ export interface CharacterNode extends BaseSceneNode {
   kind: CharacterKind;
   state: CharacterState;
   expression?: CharacterExpression;
+  /** Character torso/head facing direction */
+  facingAngle?: FacingAngle;
+  /** Symmetric arm pose override */
+  armPose?: ArmPose;
+  /** Independent left arm pose override */
+  leftArmPose?: ArmPose;
+  /** Independent right arm pose override */
+  rightArmPose?: ArmPose;
+  /** Head tilt angle in degrees */
+  headTilt?: number;
   /** Country/faction flag code for helmet, shoulder patch, or lapel pin */
   flagCode?: string;
   uniformColor?: ColorToken | string;
@@ -305,6 +345,11 @@ export interface NodeKeyframe {
   /** Character properties */
   state?: CharacterState;
   expression?: CharacterExpression;
+  facingAngle?: FacingAngle;
+  armPose?: ArmPose;
+  leftArmPose?: ArmPose;
+  rightArmPose?: ArmPose;
+  headTilt?: number;
   isSpeaking?: boolean;
   speechText?: string;
   speechStyle?: 'speech' | 'thought';

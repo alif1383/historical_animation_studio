@@ -10,36 +10,47 @@ import { renderWallFlagpole } from '../flags';
 import { renderWaxEnvelope } from '../props/waxEnvelope';
 import type { BackdropRenderOptions } from './types';
 
-function renderFilingCabinet(x: number, y: number): string {
+function renderFilingCabinet(
+  x: number,
+  y: number,
+  width = 82,
+  height = 295
+): string {
   const { cabinetGrey, cabinetDark, inkOutline, statYellow } = TOKENS.colors;
   const drawers: string[] = [];
+  const padX = 7;
+  const drawerW = width - padX * 2;
+  const topMargin = 12;
+  const drawerGap = 8;
+  const drawerH = round2((height - topMargin * 2 - drawerGap * 3) / 4);
+
   for (let i = 0; i < 4; i++) {
-    const dy = round2(12 + i * 52);
+    const dy = round2(topMargin + i * (drawerH + drawerGap));
     drawers.push(
       svgEl('rect', {
-        x: 8,
+        x: padX,
         y: dy,
-        width: 72,
-        height: 44,
+        width: drawerW,
+        height: drawerH,
         rx: 2,
         fill: cabinetGrey,
         ...inkStrokeAttrs({ strokeWidth: 2 }),
       }),
       svgEl('rect', {
-        x: 32,
-        y: dy + 10,
+        x: round2(width / 2 - 12),
+        y: round2(dy + drawerH * 0.24),
         width: 24,
-        height: 9,
+        height: 10,
         rx: 1.5,
         fill: TOKENS.colors.envelopeCream,
         stroke: inkOutline,
         'stroke-width': 1.2,
       }),
       svgEl('rect', {
-        x: 34,
-        y: dy + 25,
+        x: round2(width / 2 - 10),
+        y: round2(dy + drawerH * 0.56),
         width: 20,
-        height: 5,
+        height: 5.5,
         rx: 2,
         fill: statYellow,
         stroke: inkOutline,
@@ -58,8 +69,8 @@ function renderFilingCabinet(x: number, y: number): string {
       svgEl('rect', {
         x: 0,
         y: 0,
-        width: 88,
-        height: 224,
+        width,
+        height,
         rx: 3,
         fill: cabinetDark,
         ...inkStrokeAttrs({ strokeWidth: 2.8 }),
@@ -71,12 +82,12 @@ function renderFilingCabinet(x: number, y: number): string {
 
 /**
  * Renders the 540x960 War Room / Intelligence Office backdrop (`'war_room_office'`):
- * - Sage-green wall with wainscoting panels
- * - Wooden floorboards
- * - Twin grey filing cabinets
- * - Green Morse-code chalkboard with optional `wallLabel` (e.g. 'LONDON')
- * - Hanging wax-sealed envelopes (`showEnvelopes !== false`)
- * - National flag on angled wall pole (`wallFlagCode ?? 'GBR'`)
+ * - Sage-green wall with wainscoting panels & wooden floorboards (`floorY = 665`)
+ * - Two tall 4-drawer grey filing cabinets side-by-side on the right wall (`x = 308` & `398`)
+ * - Upper-left green Morse-code chalkboard (`x = 22..300`) with optional `wallLabel` (e.g. 'LONDON')
+ * - Hanging wax-sealed envelopes along upper wall wire (`showEnvelopes !== false`)
+ * - National flag on angled wall pole at far right (`x = 465`)
+ * - Open foreground space on left & center for hero-scale characters (`~360–420px` tall).
  */
 export function renderWarRoomOffice(
   options: Partial<BackdropRenderOptions> = {}
@@ -98,7 +109,7 @@ export function renderWarRoomOffice(
   } = TOKENS.colors;
 
   const wainscotY = round2(height * 0.54); // ~518
-  const floorY = round2(height * 0.69); // ~662
+  const floorY = 665;
   const cx = round2(width / 2);
 
   // 1. Sage upper wall + Wainscoting panels
@@ -191,11 +202,13 @@ export function renderWarRoomOffice(
     );
   }
 
-  // 3. Green Morse-code chalkboard
-  const boardW = 248;
+  // 3. Green Morse-code chalkboard positioned upper-left (`x = 22..300`)
+  const boardX = 22;
+  const boardW = 278;
   const boardH = 148;
-  const boardX = round2(cx - boardW / 2);
   const boardY = 236;
+  const boardCx = round2(boardX + boardW / 2);
+
   const chalkboard = svgEl('g', { 'data-part': 'morse-chalkboard' }, [
     svgEl('rect', {
       x: boardX,
@@ -220,7 +233,7 @@ export function renderWarRoomOffice(
     svgEl(
       'text',
       {
-        x: cx,
+        x: boardCx,
         y: boardY + 30,
         'text-anchor': 'middle',
         'font-family': TOKENS.typography.fontFamilyMono,
@@ -240,15 +253,15 @@ export function renderWarRoomOffice(
       'stroke-width': 1.5,
       opacity: 0.55,
     }),
-    // Chalk Morse code lines (centered & sized to stay well inside boardW = 248)
+    // Chalk Morse code lines (centered & sized cleanly inside boardW = 278)
     svgEl(
       'text',
       {
-        x: cx,
+        x: boardCx,
         y: boardY + 66,
         'text-anchor': 'middle',
         'font-family': TOKENS.typography.fontFamilyMono,
-        'font-size': 12,
+        'font-size': 12.5,
         'font-weight': '700',
         fill: pureWhite,
         opacity: 0.88,
@@ -258,11 +271,11 @@ export function renderWarRoomOffice(
     svgEl(
       'text',
       {
-        x: cx,
+        x: boardCx,
         y: boardY + 94,
         'text-anchor': 'middle',
         'font-family': TOKENS.typography.fontFamilyMono,
-        'font-size': 12,
+        'font-size': 12.5,
         'font-weight': '700',
         fill: TOKENS.colors.statYellow,
         opacity: 0.92,
@@ -272,11 +285,11 @@ export function renderWarRoomOffice(
     svgEl(
       'text',
       {
-        x: cx,
+        x: boardCx,
         y: boardY + 122,
         'text-anchor': 'middle',
         'font-family': TOKENS.typography.fontFamilyMono,
-        'font-size': 11.5,
+        'font-size': 12,
         'font-weight': '700',
         fill: pureWhite,
         opacity: 0.8,
@@ -289,32 +302,34 @@ export function renderWarRoomOffice(
   const envelopesGroup = showEnvelopes
     ? svgEl('g', { 'data-part': 'hanging-envelopes' }, [
         svgEl('path', {
-          d: `M 44 148 Q ${cx} 174 ${width - 44} 148`,
+          d: `M 36 146 Q ${cx} 174 ${width - 36} 146`,
           fill: 'none',
           stroke: inkOutline,
           'stroke-width': 2.2,
         }),
-        renderWaxEnvelope({ x: 112, y: 170, scale: 0.56, rotate: -7 }),
-        renderWaxEnvelope({ x: 215, y: 178, scale: 0.56, rotate: 4 }),
-        renderWaxEnvelope({ x: 325, y: 178, scale: 0.56, rotate: -4 }),
-        renderWaxEnvelope({ x: 428, y: 170, scale: 0.56, rotate: 8 }),
+        renderWaxEnvelope({ x: 102, y: 168, scale: 0.56, rotate: -7 }),
+        renderWaxEnvelope({ x: 210, y: 176, scale: 0.56, rotate: 4 }),
+        renderWaxEnvelope({ x: 325, y: 176, scale: 0.56, rotate: -4 }),
+        renderWaxEnvelope({ x: 432, y: 168, scale: 0.56, rotate: 8 }),
       ])
     : '';
 
-  // 5. Twin grey filing cabinets
+  // 5. Two tall 4-drawer grey filing cabinets side-by-side on the right wall (`x = 308` & `398`, `width = 82`, `height = 295`)
+  const cabinetHeight = 295;
+  const cabinetY = floorY - cabinetHeight; // 370
   const cabinets = svgEl('g', { 'data-part': 'filing-cabinets' }, [
-    renderFilingCabinet(18, floorY - 216),
-    renderFilingCabinet(width - 106, floorY - 216),
+    renderFilingCabinet(308, cabinetY, 82, cabinetHeight),
+    renderFilingCabinet(398, cabinetY, 82, cabinetHeight),
   ]);
 
-  // 6. National flag on wall flagpole
+  // 6. National flag on wall flagpole at far right (`x = 465`)
   const wallFlag = renderWallFlagpole(flagCode, {
-    x: 54,
-    y: 416,
-    poleLength: 116,
-    flagWidth: 56,
-    flagHeight: 37,
-    angle: 28,
+    x: 465,
+    y: 332,
+    poleLength: 112,
+    flagWidth: 54,
+    flagHeight: 36,
+    angle: -22,
   });
 
   return svgEl(

@@ -113,9 +113,22 @@ describe('Timeline & Smooth 30 FPS / 8 FPS Mouth Clock', () => {
 
     const zBeat2Officer = evaluateSceneAtTime(ZIMMERMANN_TELEGRAM_SCENE, 15.0);
     expect(zBeat2Officer.nodes['british-officer'].isSpeaking).toBe(true);
-    expect(zBeat2Officer.nodes['british-officer'].speechText).toBe(
-      'GERMANY WANTS MEXICO TO INVADE!'
-    );
+    expect(zBeat2Officer.nodes['british-officer'].speechText).toBe('INVADE THE U.S.!');
+
+    const zBeat2Sprint = evaluateSceneAtTime(ZIMMERMANN_TELEGRAM_SCENE, 8.9);
+    expect(zBeat2Sprint.nodes['british-officer'].x).toBeGreaterThan(-110);
+    expect(zBeat2Sprint.nodes['british-officer'].x).toBeLessThan(165);
+    expect(zBeat2Sprint.nodes['british-officer'].facingAngle).toBe('side_right');
+    expect(zBeat2Sprint.nodes['british-officer'].armPose).toBe('running_pump');
+    expect(zBeat2Sprint.nodes['british-boss'].facingAngle).toBe('three_quarter_left');
+    expect(zBeat2Sprint.nodes['british-boss'].expression).toBe('squint_suspicious');
+    expect(zBeat2Sprint.nodes['british-boss'].rightArmPose).toBe('head_scratch');
+
+    const zBeat2Comedy = evaluateSceneAtTime(ZIMMERMANN_TELEGRAM_SCENE, 17.8);
+    expect(zBeat2Comedy.nodes['british-boss'].expression).toBe('deadpan_squint');
+    expect(zBeat2Comedy.nodes['british-boss'].rightArmPose).toBe('facepalm');
+    expect(zBeat2Comedy.nodes['british-boss'].headTilt).toBe(-10);
+    expect(zBeat2Comedy.camera.zoom).toBeCloseTo(1.72, 2);
 
     const zBeat2PostOfficer = evaluateSceneAtTime(ZIMMERMANN_TELEGRAM_SCENE, 20.7);
     expect(zBeat2PostOfficer.nodes['british-officer'].isSpeaking).toBe(false);
@@ -124,14 +137,13 @@ describe('Timeline & Smooth 30 FPS / 8 FPS Mouth Clock', () => {
     // Warsaw Airlift 1944 Beat 1 strict 8 FPS mouth-sync + Beat 2 + Beat 3
     const wBeat1Narrator = evaluateSceneAtTime(WARSAW_AIRLIFT_1944_SCENE, 5.0);
     expect(wBeat1Narrator.nodes['polish-squad'].visible).toBe(true);
+    expect(wBeat1Narrator.nodes['polish-squad'].scale).toBeGreaterThanOrEqual(2.5);
     expect(wBeat1Narrator.nodes['polish-squad'].isSpeaking).toBe(false);
     expect(wBeat1Narrator.nodes['polish-squad'].speechText).toBe('');
 
     const wBeat1Soldier = evaluateSceneAtTime(WARSAW_AIRLIFT_1944_SCENE, 10.5);
     expect(wBeat1Soldier.nodes['polish-squad'].isSpeaking).toBe(true);
-    expect(wBeat1Soldier.nodes['polish-squad'].speechText).toBe(
-      'WE HOLD WARSAW FOR POLAND!'
-    );
+    expect(wBeat1Soldier.nodes['polish-squad'].speechText).toBe('WE HOLD WARSAW!');
 
     const wBeat1PostSoldier = evaluateSceneAtTime(WARSAW_AIRLIFT_1944_SCENE, 14.5);
     expect(wBeat1PostSoldier.nodes['polish-squad'].isSpeaking).toBe(false);

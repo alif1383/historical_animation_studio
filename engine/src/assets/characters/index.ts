@@ -10,6 +10,7 @@ import { renderCrowdFormation } from './crowdFormation';
 export type { CharacterRenderOptions, SpeechBubbleOptions } from './types';
 export {
   resolveMouthFrameIndex,
+  getFacingMetrics,
   renderOverSimplifiedTorso,
   renderOverSimplifiedHead,
   renderStickArms,

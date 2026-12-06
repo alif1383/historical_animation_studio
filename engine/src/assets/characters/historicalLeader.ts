@@ -1,7 +1,9 @@
 import { TOKENS } from '../../theme/tokens';
-import { inkStrokeAttrs, svgEl } from '../../engine/svgUtils';
+import { oscillate } from '../../engine/clock';
+import { inkStrokeAttrs, round2, svgEl, svgTransform } from '../../engine/svgUtils';
 import type { CharacterRenderOptions } from './types';
 import {
+  getFacingMetrics,
   renderOverSimplifiedHead,
   renderOverSimplifiedTorso,
   renderStickArms,
@@ -11,7 +13,8 @@ import {
 /**
  * Renders an OverSimplified / MapLore historical leader (`'leader'`):
  * frock coat or ceremonial uniform, diagonal sash & medals, peaked cap / top hat / crown / hair,
- * optional mustache/glasses, and stepped 8 FPS speaking mouth.
+ * optional mustache/glasses, multi-angle orientation, expressive curved arms,
+ * head tilt, and stepped 8 FPS speaking mouth.
  */
 export function renderHistoricalLeader(
   options: CharacterRenderOptions
@@ -19,6 +22,11 @@ export function renderHistoricalLeader(
   const {
     state,
     expression = 'determined',
+    facingAngle = 'front',
+    armPose,
+    leftArmPose,
+    rightArmPose,
+    headTilt = 0,
     frameIndex = 0,
     fps = TOKENS.timing.fps,
     flagCode,
@@ -32,58 +40,77 @@ export function renderHistoricalLeader(
     isSpeaking = false,
   } = options;
 
+  const facing = getFacingMetrics(facingAngle);
   const mouthFrameIndex = resolveMouthFrameIndex(
     options.mouthFrameIndex,
     frameIndex,
     fps
   );
 
+  const timeSec = frameIndex / Math.max(1, fps);
+  const isRunning = armPose === 'running_pump' || state === 'marching';
+  const legSwing = isRunning ? oscillate(timeSec, 0.34, 18) : 0;
+
   // Ground shadow
   const shadow = svgEl('ellipse', {
     cx: 0,
     cy: 2,
-    rx: 22,
+    rx: round2(22 * facing.torsoWidthScale),
     ry: 5.5,
     fill: '#000000',
     opacity: 0.22,
   });
 
   // Frock-coat tails + boots
+  const legOffset = facing.isSide ? 5 : 9;
+  const bootShift = facing.dir < 0 ? -7 : -5;
   const legs = svgEl('g', { 'data-part': 'leader-legs' }, [
-    svgEl('rect', {
-      x: -14,
-      y: -25,
-      width: 10,
-      height: 21,
-      rx: 2,
-      fill: '#232220',
-      ...inkStrokeAttrs({ strokeWidth: 2.3 }),
-    }),
-    svgEl('rect', {
-      x: 4,
-      y: -25,
-      width: 10,
-      height: 21,
-      rx: 2,
-      fill: '#232220',
-      ...inkStrokeAttrs({ strokeWidth: 2.3 }),
-    }),
-    svgEl('rect', {
-      x: -15,
-      y: -6,
-      width: 12,
-      height: 6,
-      rx: 2,
-      fill: TOKENS.colors.inkOutline,
-    }),
-    svgEl('rect', {
-      x: 3,
-      y: -6,
-      width: 12,
-      height: 6,
-      rx: 2,
-      fill: TOKENS.colors.inkOutline,
-    }),
+    svgEl(
+      'g',
+      { transform: svgTransform({ x: -legOffset, y: -25, rotate: legSwing }) },
+      [
+        svgEl('rect', {
+          x: -5,
+          y: 0,
+          width: 10,
+          height: 21,
+          rx: 2,
+          fill: '#232220',
+          ...inkStrokeAttrs({ strokeWidth: 2.3 }),
+        }),
+        svgEl('rect', {
+          x: bootShift,
+          y: 19,
+          width: 12,
+          height: 6,
+          rx: 2,
+          fill: TOKENS.colors.inkOutline,
+        }),
+      ]
+    ),
+    svgEl(
+      'g',
+      { transform: svgTransform({ x: legOffset, y: -25, rotate: -legSwing }) },
+      [
+        svgEl('rect', {
+          x: -5,
+          y: 0,
+          width: 10,
+          height: 21,
+          rx: 2,
+          fill: '#232220',
+          ...inkStrokeAttrs({ strokeWidth: 2.3 }),
+        }),
+        svgEl('rect', {
+          x: bootShift,
+          y: 19,
+          width: 12,
+          height: 6,
+          rx: 2,
+          fill: TOKENS.colors.inkOutline,
+        }),
+      ]
+    ),
   ]);
 
   // Ceremonial frock coat / uniform with sash, medals, buttons & lapel flag
@@ -98,28 +125,40 @@ export function renderHistoricalLeader(
     buttons: true,
     belt: true,
     lapelFlagCode: flagCode,
+    facingAngle,
   });
 
-  // Stick arms (baton when pointing, telegram when holding_paper)
-  const arms = renderStickArms({
+  // Expressive curved Bezier arms (baton when pointing, telegram when holding_paper)
+  const armOpts = {
     state,
+    armPose,
+    leftArmPose,
+    rightArmPose,
+    facingAngle,
     frameIndex,
     fps,
     shoulderY: -65,
     halfWidth: 20,
     holdingItem:
-      state === 'holding_paper'
-        ? 'telegram'
+      state === 'holding_paper' ||
+      armPose === 'holding_paper' ||
+      leftArmPose === 'holding_paper' ||
+      rightArmPose === 'holding_paper'
+        ? ('telegram' as const)
         : state === 'pointing'
-        ? 'baton'
-        : 'none',
-  });
+        ? ('baton' as const)
+        : ('none' as const),
+  };
+  const backArms = renderStickArms({ ...armOpts, layer: 'back' });
+  const frontArms = renderStickArms({ ...armOpts, layer: 'front' });
 
   const head = renderOverSimplifiedHead({
     cx: 0,
     cy: -94,
     radius: 22,
     expression,
+    facingAngle,
+    headTilt,
     isSpeaking,
     mouthFrameIndex,
     frameIndex,
@@ -138,7 +177,8 @@ export function renderHistoricalLeader(
     {
       'data-character': 'leader',
       'data-state': state,
+      'data-facing': facingAngle,
     },
-    [shadow, legs, torso, arms, head]
+    [shadow, legs, torso, backArms, head, frontArms]
   );
 }

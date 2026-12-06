@@ -48,8 +48,8 @@ import { TOKENS, svgUrl } from '../theme/tokens';
 2. **Nodes Sorted by `zIndex` inside `#camera-rig`**:
    - **Backdrops (`type: 'backdrop'`)**: `wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`, or `solid`.
    - **Maps (`type: 'map'`)**: Delegated to `renderMapLayer()` (`src/map/mapRenderer.ts`) with Natural Earth 50m countries, `#map-relief` multiply shading, `customRegions`, `cities`, `regionLabels`, animated `arrows` + `traveler` icons, and `unitOverlays`.
-   - **Characters (`type: 'character'`)**, **Props (`type: 'prop'`)**, and **Annotations (`type: 'annotation'`)**.
-3. **Character Speech/Thought Bubbles**: Rendered above all nodes inside `#camera-rig` via `CHARACTER_SPEECH_ANCHORS` (`getCharacterSpeechAnchor`), never mirroring text when `flipX: true`.
+   - **Characters (`type: 'character'`)**, **Props (`type: 'prop'`)**, and **Annotations (`type: 'annotation'`)** (passing `facingAngle`, `armPose`, `leftArmPose`, `rightArmPose`, `headTilt`, and `expression`).
+3. **Character Speech/Thought Bubbles**: Rendered above all nodes inside `#camera-rig` via `CHARACTER_SPEECH_ANCHORS` (`getCharacterSpeechAnchor`), automatically clamping bubble `x` (with `~16px` margin + half-width) and `y` inside stage bounds so hero-scale (`2.8–3.3`) or edge-positioned character bubbles never clip, and never mirroring text when `flipX: true`.
 4. **HUD Layer (`#layer-hud`, unaffected by camera pan/zoom)**:
    - **Top-Right Date/Era Stamp (`#hud-date-stamp`)**: Uses `activeAct.dateLabel ?? scene.dateLabel` in bold condensed uppercase white with dark outline.
    - **Bottom-Center Kinetic Shorts Subtitles (`#hud-subtitles`)**: Renders `subtitles: SubtitleCue[]` (`1–3` uppercase `#FFD426` bold italic words with `easeOutBack` pop-in above `safeZone.bottom`).
@@ -57,13 +57,26 @@ import { TOKENS, svgUrl } from '../theme/tokens';
 
 ---
 
-## 4. Continuity, Pacing, Proportional Scale & Mouth Sync
+## 4. Continuity, Quick-Cut Blocking, Hero Proportions & Character Acting
 
 1. **Location-Driven Backdrops**: Whenever a beat moves to a new location or format (e.g., border map → London War Room → Atlantic map, or barracks → white infographic → Europe map), visibly switch the active `MapNode` or `BackdropNode` using `hold: true` cuts.
-2. **Brisk Shorts Pacing**: Cut cleanly (`0.0s` `hold: true` or `0.2–0.4s` transitions) with zero dead air.
-3. **In-Scene Object Permanence**: Never pop characters, vehicles, or envelopes out of visibility mid-beat without an exit animation or location cut.
-4. **Proportional Scale on `540×960`**: Keep character heights around `~150–190px` on stage (`scale: 1.2–1.4`), desks waist-high, cabinets/doorways taller than officers, and map overlays clear of city labels.
-5. **Canonical `+X` Facing & 8 FPS Mouth Sync**: Characters face right (`+X`) at `flipX: false` and left (`-X`) at `flipX: true`. Animate `isSpeaking: true` on any voiced on-screen character across their exact `[startTime, startTime + duration]` window and return to `isSpeaking: false` when silent.
+2. **Quick-Cut Visual Cadence (`1.5s–3.5s`) & Action Blocking**: Never park a lone character statically talking for `> 3–4s`. Animate physical blocking (e.g., sprinting in from off-screen with `armPose: 'running_pump'` / `'holding_paper'`, whip-turning `facingAngle` from `'side_right'` → `'three_quarter_right'` → `'front'`, shifting `armPose` / `leftArmPose` / `rightArmPose`, and cutting cleanly via `hold: true` or `zoom: 1.5–1.95` camera punch-ins every `2–4s`).
+3. **Comedic Reaction Beats**: Include `1–2` punchy *OverSimplified*-style humor beats per Short using sudden `hold: true` reaction close-ups (`camera zoom: 1.5–1.95`), `headTilt` (`±8–14°`), expressive curved arms (`'head_scratch'`, `'facepalm'`, `'shrug'`, `'chin_think'`, `'frantic_wave'`), and comic expressions (`'deadpan_squint'`, `'squint_suspicious'`, `'skeptical'`, `'panic'`, `'awkward_sweat'`, `'facepalm_groan'`).
+4. **In-Scene Object Permanence**: Never pop characters, vehicles, or envelopes out of visibility mid-beat without an exit animation or location cut.
+5. **Hero Vertical Shorts Proportion Table (`540×960` Stage)**:
+
+| Shot / Framing | Target Stage Coverage (`540×960`) | Recommended `scale` / `camera.zoom` | Visual Anchor Notes |
+|---|---|---|---|
+| **Single Foreground Hero (Interior)** | **`38%–48%`** of stage height (`~360–460px` tall) | `scale: 2.8–3.3` | Reaches `~3/4` height of 4-drawer filing cabinets; never dwarfed by furniture. |
+| **Foreground Trio / Squad (e.g. 3 Soldiers)** | **`36%–45%`** of stage height, **`75%–88%`** of stage width | `scale: 2.5–3.0` | Spaced cleanly inside `safeZone` with `three_quarter_right` / `front` / `three_quarter_left` staging. |
+| **Comedic / Dramatic Reaction Close-Up** | Face & upper torso fill **`55%–75%`** of frame | `camera: { zoom: 1.5–1.95, hold: true }` | Snap-cut punch-in on `deadpan_squint`, `panic`, `facepalm_groan`, or `shocked`. |
+
+6. **Multi-Angle Facing, Arm Poses, `headTilt` & 8 FPS Mouth Sync**:
+   - **5 `FacingAngle` values**: `'front' | 'three_quarter_right' | 'three_quarter_left' | 'side_right' | 'side_left'` (plus `flipX` canonical `+X` mirror).
+   - **14 `ArmPose` values** (`armPose`, `leftArmPose`, `rightArmPose`): `'relaxed' | 'relaxed_out' | 'head_scratch' | 'chin_think' | 'hands_on_hips' | 'pointing_up' | 'pointing_forward' | 'frantic_wave' | 'holding_paper' | 'holding_rifle' | 'salute' | 'facepalm' | 'shrug' | 'running_pump'`.
+   - **14 `CharacterExpression` emotions**: `'neutral' | 'angry' | 'worried' | 'determined' | 'shocked' | 'smug' | 'sad' | 'squint_suspicious' | 'deadpan_squint' | 'skeptical' | 'panic' | 'awkward_sweat' | 'excited' | 'facepalm_groan'`.
+   - **Smooth `headTilt`** (degrees around neck pivot) interpolates smoothly or snaps with `hold: true`.
+   - **8 FPS Mouth Sync**: Set `isSpeaking: true` on any voiced on-screen character across their exact `[startTime, startTime + duration]` window and return to `isSpeaking: false` when silent.
 
 ---
 
