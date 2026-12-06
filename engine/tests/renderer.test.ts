@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { renderEngineDefs } from '../src/engine/filters';
+import { evaluateAndRenderScene, renderSceneToSvg } from '../src/engine/renderer';
+import { WARSAW_AIRLIFT_1944_SCENE, ZIMMERMANN_TELEGRAM_SCENE } from '../src/scenes';
+import { TOKENS } from '../src/theme/tokens';
+
+describe('Crisp Vector 9:16 Renderer & Showcase Scenes', () => {
+  it('enforces vertical 9:16 default canvas (540x960) and zero crayon or paper filters', () => {
+    expect(TOKENS.canvas.width).toBe(540);
+    expect(TOKENS.canvas.height).toBe(960);
+    expect(TOKENS.canvas.aspectRatio).toBe('9 / 16');
+
+    const defs = renderEngineDefs();
+    expect(defs).toContain('id="map-relief"');
+    expect(defs).toContain('feTurbulence');
+    expect(defs).toContain('feDiffuseLighting');
+    expect(defs).toContain('azimuth="315"');
+    expect(defs).toContain('elevation="48"');
+    expect(defs).toContain('id="drop-shadow"');
+    expect(defs).toContain('id="sticker-shadow"');
+    expect(defs.toLowerCase()).not.toContain('crayon');
+    expect(defs.toLowerCase()).not.toContain('paper');
+    expect(defs.toLowerCase()).not.toContain('book-frame');
+  });
+
+  it('renders Date/Era stamps, kinetic yellow #FFD426 subtitles, and optional safe-zone guide', () => {
+    const out = evaluateAndRenderScene(ZIMMERMANN_TELEGRAM_SCENE, 6.2, {
+      showSafeZoneOverlay: true,
+    });
+    expect(out.svg).toContain('width="540"');
+    expect(out.svg).toContain('height="960"');
+    expect(out.svg).toContain('viewBox="0 0 540 960"');
+    expect(out.svg).toContain('id="hud-date-stamp"');
+    expect(out.svg).toContain('MARCH 1916 - FEB 1917');
+    expect(out.svg).toContain('id="hud-subtitles"');
+    expect(out.svg).toContain('fill="#FFD426"');
+    expect(out.svg).toContain('PULLED');
+    expect(out.svg).toContain('id="hud-safe-zone"');
+  });
+
+  it('renders all 3 beats of zimmermann-telegram cleanly without storybook artifacts', () => {
+    const beat1 = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, 6.2);
+    expect(beat1).toContain('COLUMBUS, N.M.');
+    expect(beat1).toContain('LEFT WEEKS AGO');
+    expect(beat1).toContain('MARCH 1916 - FEB 1917');
+    expect(beat1.toLowerCase()).not.toContain('crayon');
+
+    const beat2Narrator = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, 11.0);
+    expect(beat2Narrator).toContain('LONDON');
+    expect(beat2Narrator).toContain('BRITISH');
+    expect(beat2Narrator).not.toContain('GERMANY WANTS MEXICO TO INVADE!');
+
+    const beat2Officer = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, 15.0);
+    expect(beat2Officer).toContain('GERMANY WANTS MEXICO TO INVADE!');
+
+    const beat3 = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, 28.5);
+    expect(beat3).toContain('APRIL 6, 1917');
+    expect(beat3).toContain('GERMANY');
+    expect(beat3).toContain('WAR!');
+  });
+
+  it('renders all 3 beats of warsaw-airlift-1944 cleanly across key timestamps', () => {
+    const beat1Narrator = renderSceneToSvg(WARSAW_AIRLIFT_1944_SCENE, 7.0);
+    expect(beat1Narrator).toContain('ARMY');
+    expect(beat1Narrator).not.toContain('WE HOLD WARSAW FOR POLAND!');
+
+    const beat1Soldier = renderSceneToSvg(WARSAW_AIRLIFT_1944_SCENE, 10.5);
+    expect(beat1Soldier).toContain('WE HOLD WARSAW FOR POLAND!');
+
+    const beat2 = renderSceneToSvg(WARSAW_AIRLIFT_1944_SCENE, 19.0);
+    expect(beat2).toContain('28,000');
+    expect(beat2).toContain('40,000');
+    expect(beat2).toContain('GERMAN GARRISON');
+
+    const beat3 = renderSceneToSvg(WARSAW_AIRLIFT_1944_SCENE, 32.0);
+    expect(beat3).toContain('AUGUST 1944');
+    expect(beat3).toContain('BRITAIN');
+    expect(beat3).toContain('ITALY BASES');
+    expect(beat3).toContain('WARSAW');
+    expect(beat3).toContain('WANTED');
+    expect(beat3).toContain('data-traveler="bomber_plane"');
+  });
+
+  it('advances mouth frame index across 8 FPS steps when characters speak', () => {
+    const svgA = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, 14.2);
+    const svgB = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, 14.35);
+    expect(svgA).toContain('data-mouth-frame="113"');
+    expect(svgB).toContain('data-mouth-frame="114"');
+  });
+});

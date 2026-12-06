@@ -1,0 +1,18 @@
+{
+  "name": "animated-history-studio",
+  "displayName": "Animated History Studio",
+  "version": "1.0.0",
+  "description": "Create crisp vector MapLore / OverSimplified-style vertical 9:16 historical Shorts and documentary videos from a single prompt, with an accurate Natural Earth 50m world map engine, expressive officers and soldiers, Gemini TTS voiceovers, dynamic SFX, and MP4 export.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Ali Farahbakhsh",
+    "url": "https://www.alifdev.com/"
+  },
+  "homepage": "https://github.com/alif1383/animated_history_studio",
+  "repository": "https://github.com/alif1383/animated_history_studio",
+  "suggestedPrompts": [
+    "Create a 30-second vertical 9:16 animated history Short about the Zimmermann Telegram with a US-Mexico border map, London codebreakers, kinetic yellow subtitles, Gemini TTS narration, and export as 1080p MP4",
+    "Create an animated history video explaining how Hannibal crossed the Alps in 218 BC with shaded-relief maps, marching troop arrows, leader dialogue, tension music, and export as an MP4",
+    "Create a 40-second historical Short about the 1969 Apollo 11 Moon Landing with mission control officers, trajectory arcs, date stamps, and radio SFX without voiceover narration"
+  ]
+}

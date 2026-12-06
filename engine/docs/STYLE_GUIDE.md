@@ -1,0 +1,102 @@
+# Animated History Studio — Style Guide & Centralized Design Tokens
+
+## 1. Core Aesthetic Rules (Crisp Vector MapLore / OverSimplified)
+- **Visual Style**: Clean, bold 2D vector illustration inspired by modern animated historical YouTube Shorts (*MapLore*, *OverSimplified*). Crisp `#1C1B18` dark ink outlines, clean shaded geometric torsos, circular peach-gradient character heads, topographic shaded-relief maps (`#map-relief`), high-contrast nation colors, and bold condensed HUD overlays.
+- **Strictly Forbidden**: Children's storybook crayon fills (`pat-crayon-*`), cold-press paper texture overlays, `#crayon-stroke` displacement wobble, `bookFrame` hardcover opening/closing, and 6 FPS stop-motion line-boil jitter.
+- **Primary Stage & Shorts Safe-Zones (`src/theme/tokens.ts`)**:
+  - Default logical canvas: **`540 × 960`** (`aspectRatio: '9 / 16'`, `viewBox: '0 0 540 960'`).
+  - Export presets: `'1080p'` (`1080×1920`), `'720p'` (`720×1280`), plus horizontal `'1080p-landscape'` (`1920×1080`) and `'720p-landscape'` (`1280×720`).
+  - `TOKENS.safeZone`: `{ top: 110, bottom: 150, right: 90, left: 24 }`. Keep all essential city labels, character faces, date stamps, stat counters, and kinetic subtitles inside `x: 24..450`, `y: 110..810` so YouTube Shorts / TikTok / Reels UI buttons never cover key details.
+
+---
+
+## 2. Centralized Palette (`src/theme/tokens.ts`)
+Always import from `TOKENS.colors` — never hardcode hex colors in scenes, maps, or assets.
+
+- **Core Outlines & Studio Surfaces**:
+  - `inkOutline`: `#1C1B18`
+  - `pureBlack`: `#000000`
+  - `pureWhite`: `#FFFFFF`
+  - `studioWhite`: `#F8FAFC`
+  - `slateDark`: `#111827`
+  - `slateDeep`: `#0F172A`
+  - `slatePanel`: `#1E293B`
+- **Map & Geography Palette**:
+  - `oceanTeal`: `#0F4C64`
+  - `oceanDeep`: `#0A3648`
+  - `landTan`: `#B8A88A`
+  - `landOlive`: `#98A07D`
+  - `borderInk`: `#1C1B18`
+  - `cityDotYellow`: `#F7D23B`
+  - `flightPathYellow`: `#FACC15`
+  - `arrowMagenta`: `#D9388A`
+- **Historical Faction & Nation Colors**:
+  - `usaPink`: `#E57A9E`
+  - `usaPurple`: `#8D5BA6`
+  - `britainPurple`: `#7E57A4`
+  - `mexicoYellow`: `#E8C547`
+  - `axisRed`: `#C93A3A`
+  - `ussrOrange`: `#E07A38`
+  - `franceBlue`: `#3F6FB5`
+  - `germanyGrey`: `#6B7280`
+  - `italyGreen`: `#5B8C5A`
+  - `polandCrimson`: `#DC143C`
+- **Character & Uniform Palette**:
+  - `skinPeach`: `#F3C6A5`
+  - `skinShadow`: `#D9A27E`
+  - `khakiOlive`: `#7E8458`
+  - `khakiBrown`: `#8B7B56`
+  - `navyUniform`: `#273A5C`
+  - `polishKhaki`: `#8A845C`
+  - `hairDark`: `#2B2420`
+  - `hairBrown`: `#5A3E2B`
+- **Backdrops & Props**:
+  - `warRoomSage`: `#6E8F78`
+  - `warRoomWainscot`: `#4E6B58`
+  - `woodPlank`: `#8B5E3C`
+  - `woodDark`: `#5C3A21`
+  - `nightWindowBlue`: `#16294A`
+  - `moonCream`: `#F5E6A8`
+  - `chalkboardGreen`: `#264734`
+  - `cabinetGrey`: `#64748B`
+  - `cabinetDark`: `#475569`
+  - `waxRed`: `#B91C1C`
+  - `envelopeCream`: `#F4ECD8`
+  - `stampRed`: `#DC2626`
+  - `explosionYellow`: `#FDE047`
+  - `explosionOrange`: `#F97316`
+  - `explosionRed`: `#EF4444`
+- **Shorts HUD, Date Stamps & Kinetic Subtitles**:
+  - `subtitleYellow`: `#FFD426`
+  - `subtitleStroke`: `#000000`
+  - `dateStampWhite`: `#FFFFFF`
+  - `dateStampStroke`: `#111827`
+  - `bubbleWhite`: `#FFFFFF`
+  - `statYellow`: `#FFD426`
+
+---
+
+## 3. Strokes, Filters, Timing & Typography (`src/theme/tokens.ts`)
+- **Strokes (`TOKENS.strokes`)**: `outlineHeavy: 3.5`, `outlineMedium: 2.5`, `outlineThin: 1.5`, `mapBorder: 1.2`, `arrowOutline: 3`, `subtitleOutline: 7`, `dateStampOutline: 5`, `dasharrayFlight: '8 6'`, `dasharrayDashed: '6 5'`, `linecap: 'round'`, `linejoin: 'round'`.
+- **Filters (`TOKENS.filters.ids`)**:
+  - `mapRelief` (`'map-relief'`): `<feTurbulence baseFrequency={0.035} numOctaves={4} seed={7} />` + `<feDiffuseLighting surfaceScale={2.2} azimuth={315} elevation={48} />` composited with `mix-blend-mode: multiply` over map land/faction polygons.
+  - `dropShadow` (`'drop-shadow'`): Soft shadow (`dy: 4, stdDeviation: 4, floodOpacity: 0.35`) for subtitles, aircraft, and callouts.
+  - `stickerShadow` (`'sticker-shadow'`): Tight shadow (`dy: 2, stdDeviation: 2, floodOpacity: 0.45`) for pill banners and HUD badges.
+- **Timing (`TOKENS.timing`)**:
+  - `fps: 30` (`frameDurationMs: 1000 / 30`) — Smooth motion with named easings (`linear`, `easeOutCubic`, `easeInOutCubic`, `easeOutBack`) plus `hold: true` for instant OverSimplified comic cuts.
+  - `mouthFps: 8` — Stepped 8 FPS speaking mouth cadence (`mouthFrameIndex`) while `isSpeaking: true`.
+  - `sampleSceneDurationSec: 24` — Standard vertical Short showcase target (`20–55s` range).
+- **Typography (`TOKENS.typography`)**:
+  - `fontFamilyDisplay`: `'"Impact", "Arial Narrow", "Roboto Condensed", "Segoe UI", sans-serif'`
+  - `fontFamilyBody`: `'"Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif'`
+  - `fontFamilyMono`: `'"JetBrains Mono", "Consolas", "Courier New", monospace'`
+  - `sizeDateStamp: 24`, `sizeSubtitle: 42`, `sizeCityLabel: 13`, `sizeRegionLabel: 18`, `sizeBubble: 16`, `sizeStatCounter: 64`.
+
+---
+
+## 4. Continuity, Geography & Proportional Scale Rules
+- **Location-Driven Backdrops**: Switch between `map` layers and interior backdrops (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`) on every beat location jump (`hold: true` for instant comic cuts).
+- **Accurate World Maps**: Always render real geography from `src/map/` (`worldCountries`, `worldCities`, `HISTORICAL_CITIES_SUPPLEMENT`, `customRegions` in `[lat, lon][]`) rather than hand-drawing approximate country shapes.
+- **8 FPS Speaking Mouth Sync**: Animate `isSpeaking` + `mouthFrameIndex` for every on-screen speaking character across their exact voiceover window and close the mouth when silent.
+- **Canonical `+X` Facing**: Characters face right (`+X`) at `flipX: false` and left (`-X`) at `flipX: true`; speech/thought bubbles anchor cleanly via `CHARACTER_SPEECH_ANCHORS` without flipping text.
+- **Proportional Scale Baseline**: Relative to standard `~150–190px` screen-height historical rigs on `540×960`, keep desks/tables waist-high, filing cabinets & doorways taller than characters, squad formations cleanly spaced, and perspective `crowd_formation` troops visibly contrasting against optional `comparisonSoldier` scale figures.

@@ -1,0 +1,87 @@
+# Animated History Studio
+
+> Create crisp vector MapLore / OverSimplified-style vertical 9:16 historical Shorts and documentary videos from a single prompt, with an accurate Natural Earth 50m world map engine, expressive officers and soldiers, Gemini TTS voiceovers, dynamic SFX, and MP4 export.
+
+---
+
+## Overview
+
+**Animated History Studio** is a **100% standalone, zero-dependency** Antigravity plugin that bundles the complete MapLore / OverSimplified-style History Video Engine inside `<plugin-root>/engine/`, including pre-bundled pure-JS compilers and libraries (`vendor/typescript`, `vendor/mp4-muxer`, `vendor/vitest-shim`, `vendor/isomorphic-git`) and zero-dependency CLI tools (`scripts/studio-cli.mjs`, `scripts/vcs.mjs`, `scripts/generate_audio.mjs`).
+
+It runs out-of-the-box on **any machine with only Antigravity installed (`agy-node`)**—no external `node`, `npm`, `pnpm`, `git`, or `python` installation is required.
+
+### Bundled Vertical 9:16 Showcase Scenes
+- **The Zimmermann Telegram (`zimmermann-telegram`, 24s)** — US-Mexico border map (`MARCH 1916 - FEB 1917`, `COLUMBUS, N.M.`, `LEFT WEEKS AGO`, `PULLED`) -> London War Room (`LONDON`, `BRITISH`) -> Transatlantic `WAR!` map (`APRIL 6, 1917`, `GERMANY`).
+- **The Warsaw Airlift (`warsaw-airlift-1944`, 24s)** — Night wooden A-frame barracks (`ARMY`) -> Clean white infographic (`28,000` / `40,000` perspective troop formation + scale figure) -> Shaded-relief Europe map (`AUGUST 1944`, `BRITAIN`, `ITALY BASES`, `WARSAW`, dashed yellow bomber routes, `WANTED`).
+
+---
+
+## Installation
+
+### Option 1: Antigravity CLI
+```bash
+agy plugin install github.com/alif1383/animated_history_studio
+```
+
+### Option 2: Manual Install
+Clone into your global plugins folder:
+```bash
+git clone https://github.com/alif1383/animated_history_studio.git ~/.gemini/config/plugins/animated-history-studio
+```
+
+---
+
+## Optional Voiceover & Narration Setup (Gemini TTS API Key)
+
+You can generate complete animated history Shorts using **speech/thought bubbles, kinetic yellow subtitles, music, and procedural SFX with no API key at all**.
+
+If you also want **studio-grade historical narration, character voiceovers, or multi-speaker dialogue**, configure a Google AI Studio API key:
+
+1. Create a free key at **[Google AI Studio API Keys](https://aistudio.google.com/apikey)**.
+2. Save it once via CLI:
+   ```bash
+   agy-node ~/.gemini/config/plugins/animated-history-studio/skills/history-voiceover/scripts/generate_audio.mjs set-key "<YOUR_API_KEY>"
+   ```
+   *(Saved locally in `~/.gemini/config/animated_history_studio/config.json`; also automatically falls back to `~/.gemini/config/animated_picture_book_studio/config.json` or `GEMINI_API_KEY` if present.)*
+
+---
+
+## Quick Start (Standalone CLI)
+
+Bootstrap `agy-node` and resolve an isolated workspace:
+```powershell
+# Windows
+& "<plugin-root>\scripts\bootstrap-node.cmd"
+agy-node "<plugin-root>\scripts\ensure_engine.mjs" --json
+```
+
+Inside your resolved engine workspace (`cd <engine_dir>`):
+```bash
+agy-node scripts/studio-cli.mjs typecheck
+agy-node scripts/studio-cli.mjs test
+agy-node scripts/studio-cli.mjs build
+agy-node scripts/studio-cli.mjs dev --port 5176
+agy-node scripts/studio-cli.mjs export --scene zimmermann-telegram --resolution 1080p
+```
+
+### Export Presets
+- `1080p` — `1080x1920` (9:16 Vertical Shorts Full HD, default)
+- `720p` — `720x1280` (9:16 Vertical Shorts HD)
+- `1080p-landscape` — `1920x1080` (16:9 Documentary Full HD)
+- `720p-landscape` — `1280x720` (16:9 Documentary HD)
+
+---
+
+## Plugin Contents
+
+- `engine/src/map/` — Bundled Natural Earth 50m world countries (`>= 177`), 1,200+ world cities + historical battlefields/capitals supplement, Web Mercator projection (`MAP_WORLD_SIZE = 4096`), `#map-relief` shaded topography, custom historical border polygons, and animated arrows/travelers.
+- `engine/src/assets/` — 30+ SVG mini-flags, rectangular-torso OverSimplified-style `soldier`, `officer`, `leader`, and `crowd_formation` rigs with 8 FPS mouth cadence, crisp vector backdrops (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`), and props (`bomber_plane`, `battleship`, `explosion_burst`, `wax_envelope`, `stamp_banner`, `stat_counter`).
+- `engine/src/engine/` — Centralized `TOKENS` (`540x960` logical 9:16 stage + Shorts safe-zone insets), 30 FPS smooth easing + `hold: true` comic cuts, SVG renderer with Date/Era stamps & kinetic yellow subtitles, and WebCodecs MP4 exporter.
+- `engine/src/audio/` — 12 procedural historical SFX modules, `HistorySoundEngine`, and 30 Gemini voices with 30+ historical voice presets.
+- `engine/src/ui/app.ts` — Dark-slate 9:16 Studio UI with Shorts Safe-Zone toggle, Scene Switcher, Timeline Scrubber, Live Node Telemetry, Asset Catalog, 1080p/720p MP4 Export, and interactive **World Atlas Explorer**.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for bundled third-party and public-domain notices.

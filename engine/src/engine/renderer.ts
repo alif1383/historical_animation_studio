@@ -1,0 +1,427 @@
+import { TOKENS, svgUrl } from '../theme/tokens';
+import { applyEasing } from './clock';
+import { renderEngineDefs } from './filters';
+import type { SceneDefinition, SceneNode } from './schema';
+import { escapeXml, round2, svgEl, svgTransform } from './svgUtils';
+import {
+  EvaluatedNodeState,
+  EvaluatedSceneFrame,
+  evaluateSceneAtTime,
+} from './timeline';
+import { renderMapLayer } from '../map';
+import {
+  getCharacterSpeechAnchor,
+  renderAnnotation,
+  renderBackdrop,
+  renderCharacter,
+  renderProp,
+  renderSpeechBubble,
+} from '../assets';
+
+export interface RenderSceneOptions {
+  /** Toggle #map-relief shaded topographic relief on map nodes (default: true) */
+  enableMapRelief?: boolean;
+  /** Optional Shorts safe-zone debug guide overlay inside the SVG (default: false) */
+  showSafeZoneOverlay?: boolean;
+}
+
+export interface RenderedSceneOutput {
+  svg: string;
+  frame: EvaluatedSceneFrame;
+}
+
+function renderSingleNonMapNode(
+  node: Exclude<SceneNode, { type: 'map' }>,
+  state: EvaluatedNodeState,
+  frame: EvaluatedSceneFrame,
+  width: number,
+  height: number
+): string {
+  switch (node.type) {
+    case 'backdrop': {
+      return renderBackdrop({
+        kind: node.kind,
+        width,
+        height,
+        primaryColor: node.primaryColor,
+        secondaryColor: node.secondaryColor,
+        wallFlagCode: node.wallFlagCode,
+        wallLabel: node.wallLabel,
+        showMoon: node.showMoon,
+        showEnvelopes: node.showEnvelopes,
+      });
+    }
+    case 'character': {
+      return renderCharacter({
+        kind: node.kind,
+        state: state.state ?? node.state,
+        expression: state.expression ?? node.expression,
+        frameIndex: frame.clock.frameIndex,
+        mouthFrameIndex: frame.clock.mouthFrameIndex,
+        fps: frame.clock.fps,
+        flagCode: node.flagCode,
+        uniformColor: node.uniformColor,
+        helmetStyle: node.helmetStyle,
+        squadCount: node.squadCount,
+        comparisonSoldier: node.comparisonSoldier,
+        glasses: node.glasses,
+        mustache: node.mustache,
+        hairStyle: node.hairStyle,
+        hairColor: node.hairColor,
+        tieColor: node.tieColor,
+        isSpeaking: state.isSpeaking,
+      });
+    }
+    case 'prop': {
+      return renderProp({
+        kind: node.kind,
+        text: state.text ?? node.text,
+        variant: node.variant,
+        color: node.color,
+        secondaryColor: node.secondaryColor,
+        flagCode: node.flagCode,
+        frameIndex: frame.clock.frameIndex,
+        fps: frame.clock.fps,
+      });
+    }
+    case 'annotation': {
+      return renderAnnotation({
+        text: state.text ?? node.text,
+        dashedPath: node.dashedPath,
+        color: node.color,
+        fontSize: node.fontSize,
+        bubbleStyle: state.bubbleStyle ?? node.bubbleStyle,
+        tailDirection: state.tailDirection ?? node.tailDirection,
+        bubbleFill: node.bubbleFill,
+        anchorAtTailTip: node.anchorAtTailTip,
+      });
+    }
+  }
+}
+
+function renderDateStampHud(
+  dateLabel: string | undefined,
+  width: number
+): string {
+  const clean = dateLabel?.trim();
+  if (!clean) return '';
+
+  const x = round2(width - 24);
+  const y = round2(Math.max(48, TOKENS.safeZone.top - 48));
+
+  return svgEl(
+    'g',
+    {
+      id: 'hud-date-stamp',
+      'data-hud': 'date-stamp',
+      filter: svgUrl(TOKENS.filters.ids.stickerShadow),
+    },
+    [
+      svgEl(
+        'text',
+        {
+          x,
+          y,
+          'text-anchor': 'end',
+          'font-family': TOKENS.typography.fontFamilyDisplay,
+          'font-size': TOKENS.typography.sizeDateStamp,
+          'font-weight': 900,
+          'letter-spacing': '1.2',
+          fill: TOKENS.colors.dateStampWhite,
+          stroke: TOKENS.colors.dateStampStroke,
+          'stroke-width': TOKENS.strokes.dateStampOutline,
+          'stroke-linejoin': 'round',
+          'paint-order': 'stroke fill',
+        },
+        escapeXml(clean.toUpperCase())
+      ),
+    ]
+  );
+}
+
+function renderSubtitlesHud(
+  frame: EvaluatedSceneFrame,
+  width: number,
+  height: number
+): string {
+  const cues = frame.activeSubtitles;
+  if (!cues || cues.length === 0) return '';
+
+  const centerX = round2(width / 2);
+  const baseY = round2(height - TOKENS.safeZone.bottom - 26);
+  const fontSize = TOKENS.typography.sizeSubtitle;
+  const lineGap = round2(fontSize * 1.18);
+
+  const renderedCues = cues.map((cue, idx) => {
+    const text = cue.text.trim().toUpperCase();
+    if (!text) return '';
+
+    const popDur = cue.popDurationSec ?? 0.12;
+    const elapsed = Math.max(0, frame.clock.quantizedTimeSec - cue.startTime);
+    const popScale =
+      popDur > 0 && elapsed < popDur
+        ? round2(0.72 + 0.28 * applyEasing(elapsed / popDur, 'easeOutBack'))
+        : 1;
+
+    const cueY = round2(baseY - (cues.length - 1 - idx) * lineGap);
+    const transform =
+      popScale !== 1
+        ? `translate(${centerX}, ${cueY}) scale(${popScale})`
+        : `translate(${centerX}, ${cueY})`;
+
+    const lines = text.split('\n');
+    const textEls = lines.map((line, lIdx) => {
+      const dy = round2((lIdx - (lines.length - 1)) * lineGap);
+      return svgEl(
+        'text',
+        {
+          x: 0,
+          y: dy,
+          'text-anchor': 'middle',
+          'font-family': TOKENS.typography.fontFamilyDisplay,
+          'font-size': fontSize,
+          'font-weight': 900,
+          'font-style': 'italic',
+          'letter-spacing': '0.8',
+          fill: cue.color ?? TOKENS.colors.subtitleYellow,
+          stroke: TOKENS.colors.subtitleStroke,
+          'stroke-width': TOKENS.strokes.subtitleOutline,
+          'stroke-linejoin': 'round',
+          'paint-order': 'stroke fill',
+        },
+        escapeXml(line)
+      );
+    });
+
+    return svgEl(
+      'g',
+      {
+        id: cue.id ? `subtitle-${cue.id}` : `subtitle-${idx}`,
+        transform,
+      },
+      textEls
+    );
+  });
+
+  return svgEl(
+    'g',
+    {
+      id: 'hud-subtitles',
+      'data-hud': 'subtitles',
+      filter: svgUrl(TOKENS.filters.ids.dropShadow),
+    },
+    renderedCues
+  );
+}
+
+function renderSafeZoneGuide(width: number, height: number): string {
+  const sz = TOKENS.safeZone;
+  const safeW = Math.max(0, width - sz.left - sz.right);
+  const safeH = Math.max(0, height - sz.top - sz.bottom);
+
+  return svgEl(
+    'g',
+    {
+      id: 'hud-safe-zone',
+      'data-hud': 'safe-zone',
+      'pointer-events': 'none',
+    },
+    [
+      svgEl('rect', {
+        x: sz.left,
+        y: sz.top,
+        width: safeW,
+        height: safeH,
+        fill: 'none',
+        stroke: '#38BDF8',
+        'stroke-width': 1.5,
+        'stroke-dasharray': '6 4',
+        opacity: 0.75,
+      }),
+    ]
+  );
+}
+
+/**
+ * Evaluates the declarative SceneDefinition at `timeSec` (smooth 30 FPS clock + 8 FPS mouth cadence)
+ * and renders the complete crisp vector SVG string:
+ * 1. Backdrop layer
+ * 2. Map layer (`renderMapLayer` with shaded relief)
+ * 3. Characters, Props & Annotations sorted back-to-front by `zIndex`
+ * 4. Speech / Thought bubbles above characters
+ * 5. Top-right Date/Era Stamp (`dateLabel`)
+ * 6. Bottom-center Kinetic Shorts Subtitles (`subtitles`)
+ */
+export function evaluateAndRenderScene(
+  scene: SceneDefinition,
+  timeSec: number,
+  options: RenderSceneOptions = {}
+): RenderedSceneOutput {
+  const enableMapRelief = options.enableMapRelief ?? true;
+  const showSafeZoneOverlay = options.showSafeZoneOverlay ?? false;
+  const fps = scene.fps ?? TOKENS.timing.fps;
+
+  const frame = evaluateSceneAtTime(scene, timeSec, fps);
+  const width = scene.width ?? TOKENS.canvas.width;
+  const height = scene.height ?? TOKENS.canvas.height;
+
+  const sortedNodes = [...scene.nodes].sort((a, b) => a.zIndex - b.zIndex);
+
+  const renderedNodeGroups: string[] = [];
+  const renderedSpeechBubbles: string[] = [];
+
+  for (const node of sortedNodes) {
+    const nodeState = frame.nodes[node.id];
+    if (!nodeState || !nodeState.visible || nodeState.opacity <= 0) {
+      continue;
+    }
+
+    if (node.type === 'map') {
+      const effectiveMapNode =
+        enableMapRelief || node.shadedRelief === false
+          ? node
+          : { ...node, shadedRelief: false };
+      renderedNodeGroups.push(
+        renderMapLayer(effectiveMapNode, nodeState, {
+          width,
+          height,
+          mouthFrameIndex: frame.clock.mouthFrameIndex,
+          timeSec: frame.clock.rawTimeSec,
+        })
+      );
+      continue;
+    }
+
+    const innerMarkup = renderSingleNonMapNode(
+      node,
+      nodeState,
+      frame,
+      width,
+      height
+    );
+
+    const transform =
+      node.type === 'backdrop' &&
+      nodeState.x === 0 &&
+      nodeState.y === 0 &&
+      nodeState.rotate === 0 &&
+      nodeState.scale === 1 &&
+      !nodeState.flipX
+        ? undefined
+        : nodeState.transform || undefined;
+
+    renderedNodeGroups.push(
+      svgEl(
+        'g',
+        {
+          id: `node-${node.id}`,
+          'data-node-type': node.type,
+          transform,
+          opacity: nodeState.opacity < 1 ? nodeState.opacity : undefined,
+        },
+        innerMarkup
+      )
+    );
+
+    if (node.type === 'character') {
+      const speechText = (nodeState.speechText ?? node.speechText ?? '').trim();
+      if (speechText.length > 0) {
+        const anchor = getCharacterSpeechAnchor(node.kind, {
+          state: nodeState.state ?? node.state,
+          helmetStyle: node.helmetStyle,
+          squadCount: node.squadCount,
+        });
+        const headX = round2(
+          nodeState.x +
+            (nodeState.flipX ? -anchor.x : anchor.x) * nodeState.scale
+        );
+        const headY = round2(nodeState.y + anchor.y * nodeState.scale);
+        const speechStyle =
+          nodeState.speechStyle ?? node.speechStyle ?? 'speech';
+        const speechTail =
+          nodeState.speechTail ?? node.speechTail ?? 'bottom-center';
+
+        renderedSpeechBubbles.push(
+          svgEl(
+            'g',
+            {
+              id: `speech-${node.id}`,
+              'data-character-speech': node.id,
+              opacity: nodeState.opacity < 1 ? nodeState.opacity : undefined,
+              transform: svgTransform({}),
+            },
+            renderSpeechBubble({
+              x: headX,
+              y: headY,
+              text: speechText,
+              bubbleStyle: speechStyle,
+              tailDirection: speechTail,
+              anchorAtTailTip: true,
+            })
+          )
+        );
+      }
+    }
+  }
+
+  const defsMarkup = renderEngineDefs();
+
+  const stageBase = svgEl('rect', {
+    id: 'stage-base',
+    x: 0,
+    y: 0,
+    width,
+    height,
+    fill: TOKENS.colors.slateDeep,
+  });
+
+  const cameraRig = svgEl(
+    'g',
+    {
+      id: 'camera-rig',
+      transform: frame.camera.transform || undefined,
+    },
+    [...renderedNodeGroups, ...renderedSpeechBubbles]
+  );
+
+  const hudLayer = svgEl(
+    'g',
+    {
+      id: 'layer-hud',
+      'data-layer': 'hud',
+    },
+    [
+      renderDateStampHud(frame.dateLabel, width),
+      renderSubtitlesHud(frame, width, height),
+      showSafeZoneOverlay ? renderSafeZoneGuide(width, height) : '',
+    ]
+  );
+
+  const svg = svgEl(
+    'svg',
+    {
+      xmlns: 'http://www.w3.org/2000/svg',
+      width,
+      height,
+      viewBox: `0 0 ${width} ${height}`,
+      'data-frame': frame.clock.frameIndex,
+      'data-mouth-frame': frame.clock.mouthFrameIndex,
+      'data-quantized-time': frame.clock.quantizedTimeSec,
+      'data-date-label': frame.dateLabel ?? '',
+    },
+    [defsMarkup, stageBase, cameraRig, hudLayer]
+  );
+
+  return { svg, frame };
+}
+
+/**
+ * Convenience wrapper returning the rendered SVG string for `(scene, timeSec, options)`.
+ */
+export function renderSceneToSvg(
+  scene: SceneDefinition,
+  timeSec: number,
+  options: RenderSceneOptions = {}
+): string {
+  return evaluateAndRenderScene(scene, timeSec, options).svg;
+}

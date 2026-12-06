@@ -1,0 +1,158 @@
+---
+name: history-animation
+description: "How to create, edit, and style vertical 9:16 historical Shorts animations, scenes, acts, timelines, camera choreography, Date/Era stamps, kinetic yellow subtitles, audio cues, and visual styling in Animated History Studio. Activate whenever authoring or editing scenes, timelines, camera pans/zooms, safe-zones, or visual styling."
+---
+
+# Historical Shorts Animation & Scene Authoring Skill
+
+This skill is the authoritative guide for authoring and editing animated historical Shorts in **Animated History Studio** (`<workspace>`).
+
+> [!IMPORTANT]
+> - If the user's prompt is brief or lacks story/geography/voice detail, load **`skills/history-script/SKILL.md`** first to create the Production Script Blueprint.
+> - For map geography (`MapNode`, `fitCountries`, `customRegions`, `arrows`, `unitOverlays`), also load **`skills/history-map/SKILL.md`**.
+> - For the complete asset catalog, TypeScript schema (`schema.ts`), `TOKENS`, and `SCENE_REGISTRY`, see [references/catalog-and-schema.md](references/catalog-and-schema.md).
+
+---
+
+## 1. Core Visual Philosophy (MapLore / OverSimplified Historical Shorts)
+
+Every scene renders in a crisp, bold vector historical aesthetic:
+- **Primary Format (`540 × 960` Vertical 9:16 Shorts)**: Exports at `1080×1920` (`1080p`) or `720×1280` (`720p`), with optional 16:9 horizontal presets (`1080p-landscape`, `720p-landscape`).
+- **Shorts Safe-Zones (`TOKENS.safeZone`)**: Keep essential faces, map labels, date stamps, stat counters, and subtitles inside `top: 110`, `bottom: 150`, `left: 24`, `right: 90` (`x: 24..450`, `y: 110..810`) so YouTube Shorts / TikTok / Reels UI buttons never overlap critical visuals.
+- **Crisp Vector Lines & Topographic Relief**: Clean dark ink outlines (`#1C1B18`), flat/gradient vector fills (`TOKENS.colors.*`), shaded map relief (`#map-relief`), soft `#drop-shadow`, and tight `#sticker-shadow`.
+- **Smooth 30 FPS Easing + Snappy `hold: true` Comic Cuts**: Use `linear`, `easeOutCubic`, `easeInOutCubic`, or `easeOutBack` for pans/zooms/routes, `hold: true` for instant OverSimplified comic cuts, and stepped **8 FPS** (`mouthFrameIndex`) for speaking mouths.
+- **Strictly Forbidden**: Children's storybook crayon fills, watercolor paper textures, `#crayon-stroke`, `bookFrame`, and 6 FPS line-boil jitter.
+
+---
+
+## 2. Centralized Design Tokens (`src/theme/tokens.ts`)
+
+Always import visual constants from `TOKENS` — never hardcode hex colors, safe-zones, or font stacks:
+
+```typescript
+import { TOKENS, svgUrl } from '../theme/tokens';
+```
+
+- `TOKENS.canvas`: `{ width: 540, height: 960, viewBox: '0 0 540 960', aspectRatio: '9 / 16' }`
+- `TOKENS.safeZone`: `{ top: 110, bottom: 150, right: 90, left: 24 }`
+- `TOKENS.timing`: `{ fps: 30, frameDurationMs: 1000 / 30, mouthFps: 8, sampleSceneDurationSec: 24 }`
+- `TOKENS.filters.ids`: `{ mapRelief: 'map-relief', dropShadow: 'drop-shadow', stickerShadow: 'sticker-shadow' }`
+- `TOKENS.colors`, `TOKENS.strokes`, `TOKENS.typography`
+
+---
+
+## 3. Render Pipeline (`src/engine/renderer.ts`)
+
+`evaluateAndRenderScene(scene, timeSec, options)` renders in strict back-to-front layers:
+1. **Stage Base**: Solid dark slate (`TOKENS.colors.slateDeep`).
+2. **Nodes Sorted by `zIndex` inside `#camera-rig`**:
+   - **Backdrops (`type: 'backdrop'`)**: `wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`, or `solid`.
+   - **Maps (`type: 'map'`)**: Delegated to `renderMapLayer()` (`src/map/mapRenderer.ts`) with Natural Earth 50m countries, `#map-relief` multiply shading, `customRegions`, `cities`, `regionLabels`, animated `arrows` + `traveler` icons, and `unitOverlays`.
+   - **Characters (`type: 'character'`)**, **Props (`type: 'prop'`)**, and **Annotations (`type: 'annotation'`)**.
+3. **Character Speech/Thought Bubbles**: Rendered above all nodes inside `#camera-rig` via `CHARACTER_SPEECH_ANCHORS` (`getCharacterSpeechAnchor`), never mirroring text when `flipX: true`.
+4. **HUD Layer (`#layer-hud`, unaffected by camera pan/zoom)**:
+   - **Top-Right Date/Era Stamp (`#hud-date-stamp`)**: Uses `activeAct.dateLabel ?? scene.dateLabel` in bold condensed uppercase white with dark outline.
+   - **Bottom-Center Kinetic Shorts Subtitles (`#hud-subtitles`)**: Renders `subtitles: SubtitleCue[]` (`1–3` uppercase `#FFD426` bold italic words with `easeOutBack` pop-in above `safeZone.bottom`).
+   - **Optional Safe-Zone Guide (`#hud-safe-zone`)**: Toggled via `showSafeZoneOverlay: true` or `#chk-safe-zone` in Studio UI.
+
+---
+
+## 4. Continuity, Pacing, Proportional Scale & Mouth Sync
+
+1. **Location-Driven Backdrops**: Whenever a beat moves to a new location or format (e.g., border map → London War Room → Atlantic map, or barracks → white infographic → Europe map), visibly switch the active `MapNode` or `BackdropNode` using `hold: true` cuts.
+2. **Brisk Shorts Pacing**: Cut cleanly (`0.0s` `hold: true` or `0.2–0.4s` transitions) with zero dead air.
+3. **In-Scene Object Permanence**: Never pop characters, vehicles, or envelopes out of visibility mid-beat without an exit animation or location cut.
+4. **Proportional Scale on `540×960`**: Keep character heights around `~150–190px` on stage (`scale: 1.2–1.4`), desks waist-high, cabinets/doorways taller than officers, and map overlays clear of city labels.
+5. **Canonical `+X` Facing & 8 FPS Mouth Sync**: Characters face right (`+X`) at `flipX: false` and left (`-X`) at `flipX: true`. Animate `isSpeaking: true` on any voiced on-screen character across their exact `[startTime, startTime + duration]` window and return to `isSpeaking: false` when silent.
+
+---
+
+## 5. Creating & Registering a New Scene
+
+### Step 1: Author `src/scenes/<sceneName>.ts`
+```typescript
+import { TOKENS } from '../theme/tokens';
+import type { SceneDefinition } from '../engine/schema';
+import { fitCountries, findCity } from '../map';
+
+export const MY_HISTORY_SHORT: SceneDefinition = {
+  id: 'my-history-short',
+  title: 'My Historical Short',
+  subtitle: 'Crisp 24s vertical 9:16 explainer',
+  dateLabel: 'JUNE 1944',
+  durationSec: 24,
+  width: TOKENS.canvas.width,   // 540
+  height: TOKENS.canvas.height, // 960
+  fps: TOKENS.timing.fps,       // 30
+  acts: [
+    {
+      id: 'beat-1-hook',
+      title: 'Beat 1 · Opening Hook',
+      startTime: 0,
+      endTime: 8,
+      dateLabel: 'JUNE 6, 1944',
+      caption: 'Allied forces launch Operation Overlord.',
+    },
+  ],
+  subtitles: [
+    { id: 'sub-1', startTime: 0.2, endTime: 1.6, text: 'JUNE 1944' },
+  ],
+  nodes: [
+    {
+      id: 'europe-map',
+      type: 'map',
+      zIndex: 5,
+      x: 0,
+      y: 0,
+      viewport: fitCountries(['GBR', 'FRA'], 540, 960, 28),
+      countryColors: {
+        GBR: TOKENS.colors.britainPurple,
+        FRA: TOKENS.colors.axisRed,
+      },
+      shadedRelief: true,
+    },
+  ],
+  timeline: [
+    {
+      nodeId: 'europe-map',
+      keyframes: [{ time: 0, visible: true, hold: true }],
+    },
+  ],
+  camera: [{ time: 0, x: 0, y: 0, zoom: 1.0 }],
+  audioCues: [{ time: 0.1, freq: 520, duration: 0.36, kind: 'whoosh' }],
+  audioClips: [],
+};
+```
+
+### Step 2: Register in `src/scenes/index.ts` and `src/ui/app.ts`
+Export the scene from `src/scenes/index.ts` and add it to `SCENE_REGISTRY` in `src/ui/app.ts` so it appears in the Studio Scene Switcher and works via `?scene=my-history-short` and `studio-cli.mjs export --scene my-history-short`.
+
+### Step 3: Verify & Preview
+```bash
+agy-node scripts/studio-cli.mjs typecheck
+agy-node scripts/studio-cli.mjs test
+agy-node scripts/studio-cli.mjs build
+agy-node scripts/studio-cli.mjs dev   # http://localhost:5176/?scene=my-history-short
+```
+
+URL parameters: `?scene=<id|key>`, `?footage=<actId>`, `?t=<seconds>`, `?autoplay=1|0`, `?relief=1|0`, `?safe_zone=1|0`, `?auto_export=1`, `?resolution=1080p|720p|1080p-landscape|720p-landscape`.
+
+---
+
+## 6. Recommended `zIndex` Layering
+
+| `zIndex` | Layer |
+|---|---|
+| `1–3` | Interior / studio backdrops (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`, `solid`) |
+| `4–9` | World / regional `MapNode` layers (`renderMapLayer`) |
+| `10–25` | Characters (`soldier`, `officer`, `leader`, `crowd_formation`) |
+| `26–35` | Props (`bomber_plane`, `battleship`, `explosion_burst`, `wax_envelope`, `stamp_banner`, `stat_counter`) |
+| `36–45` | Manual `AnnotationNode` overlays & callouts |
+| *(Auto HUD)* | Character speech bubbles (`#camera-rig` top) + Date stamp & Kinetic subtitles (`#layer-hud`) |
+
+---
+
+## 7. Engineering & Parallel Execution Standards
+
+- **Side-by-Side Parallel Production**: Author `src/scenes/<sceneName>.ts` concurrently alongside isolated asset, SFX/BGM, and voiceover workers. Keep shared registries (`schema.ts`, `index.ts`, `app.ts`, `docs/*.md`) for the single post-parallel integration pass—reconciling `local SVG bounds × node.scale` against `540×960` safe-zones and plugging exact measured WAV durations into `audioClips[]` and `subtitles[]`.
+- **Verify Everything**: Run `typecheck`, `test`, `build`, inspect key timestamps in `:5176` (`?scene=<id>&t=<sec>&safe_zone=1`), and commit atomically via `agy-node scripts/vcs.mjs commit -m "..."`.

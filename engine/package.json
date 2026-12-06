@@ -1,0 +1,15 @@
+{
+  "name": "animated-history-studio-engine",
+  "private": true,
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/studio-cli.mjs dev",
+    "build": "node scripts/studio-cli.mjs build",
+    "typecheck": "node scripts/studio-cli.mjs typecheck",
+    "test": "node scripts/studio-cli.mjs test",
+    "export": "node scripts/studio-cli.mjs export",
+    "vcs": "node scripts/vcs.mjs"
+  }
+}

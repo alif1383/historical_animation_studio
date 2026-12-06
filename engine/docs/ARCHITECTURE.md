@@ -1,0 +1,69 @@
+# Animated History Studio Engine — Architecture (`docs/ARCHITECTURE.md`)
+
+## 1. Overview
+The **Animated History Studio Engine** is a 100% standalone, declarative 2D vector historical Shorts rendering, mapping, audio synthesis, and MP4 export engine written in strict TypeScript and pure SVG/HTML5. It targets **vertical 9:16 Shorts (`540 × 960` logical viewBox; `1080×1920` / `720×1280` export, plus optional `1080p-landscape` / `720p-landscape` 16:9 presets)** in a crisp **MapLore / OverSimplified** historical aesthetic with smooth **30 FPS** motion, snappy `hold: true` comic cuts, stepped **8 FPS** speaking mouths, top-right Date/Era stamps, bottom-center kinetic yellow subtitles, and bundled Public Domain **Natural Earth 50m** world geography.
+
+---
+
+## 2. Directory Structure & Modules
+
+### `src/theme/`
+- `src/theme/tokens.ts` — Centralized `TOKENS` (`canvas` `540×960` `9 / 16`, `safeZone` `{ top: 110, bottom: 150, right: 90, left: 24 }`, `colors` for map/factions/uniforms/backdrops/subtitles, `strokes`, `timing` `30 FPS` + `8 FPS` mouth, `filters.ids` `'map-relief' | 'drop-shadow' | 'sticker-shadow'`, `typography`) and `svgUrl()`.
+
+### `src/engine/`
+- `src/engine/schema.ts` — Full TypeScript schema: `EasingKind`, `BaseSceneNode`, `MapViewport`, `MapCityMarker`, `MapRegionLabel`, `MapTravelerKind`, `MapArrowStyle`, `MapArrow`, `MapCustomRegion`, `MapOverlayKind`, `MapUnitOverlay`, `MapNode`, `BackdropKind`, `BackdropNode`, `CharacterKind`, `CharacterState`, `CharacterExpression`, `HelmetStyle`, `CharacterNode`, `PropKind`, `PropNode`, `BubbleStyle`, `BubbleTailDirection`, `AnnotationNode`, `SceneNode`, `NodeKeyframe`, `TimelineTrack`, `CameraKeyframe`, `SubtitleCue`, `StoryAct`, `AudioCueKind`, `AudioNoteCue`, `AudioClipCue`, `SceneDefinition`.
+- `src/engine/svgUtils.ts` — Pure SVG string builders (`svgAttrs`, `svgEl`, `inkStrokeAttrs`, `inkPath`, `svgTransform`, `round2`, `clamp01`, `escapeXml`).
+- `src/engine/filters.ts` — `renderEngineDefs()` emitting `#map-relief` (`<feTurbulence>` + `<feDiffuseLighting azimuth="315" elevation="48">`), `#drop-shadow`, and `#sticker-shadow` (zero crayon/paper filters).
+- `src/engine/clock.ts` — Smooth 30 FPS clock + 8 FPS mouth cadence (`evaluateClock`, `applyEasing`, `oscillate`, `isBlinkFrame`, `loopProgress`).
+- `src/engine/timeline.ts` — Keyframe & scene evaluator (`evaluateSceneAtTime`, `evaluateActiveAct`, `evaluateActiveSubtitles`, `evaluateCameraTrack`, `interpolateKeyframes`) supporting eased interpolation (`linear`, `easeOutCubic`, `easeInOutCubic`, `easeOutBack`), `hold: true` cuts, per-arrow `arrowProgressById`, and `centerLat`/`centerLon`/`zoom` overrides.
+- `src/engine/renderer.ts` — `evaluateAndRenderScene(scene, timeSec, options?)` & `renderSceneToSvg(scene, timeSec, options?)` (`RenderSceneOptions: { enableMapRelief?: boolean; showSafeZoneOverlay?: boolean }`) compositing Backdrops → Map (`renderMapLayer`) → Characters/Props/Annotations → Speech/Thought bubbles → HUD (`#hud-date-stamp`, `#hud-subtitles`, optional `#hud-safe-zone`).
+- `src/engine/videoExporter.ts` — `VIDEO_RESOLUTION_PRESETS` (`1080p` `1080×1920`, `720p` `720×1280`, `1080p-landscape` `1920×1080`, `720p-landscape` `1280×720`), `exportSceneToVideo()`, `buildVideoFilename()`, `selectSupportedVideoMimeType()`, `prepareSvgForExportCanvas()`, `rasterizeSvgToCanvas()`, `patchMp4Duration()`. Uses `WebCodecs` + `vendor/mp4-muxer` (`fastStart: 'in-memory'`) with `MediaRecorder` fallback and `HistorySoundEngine.renderOfflineAudio()` mixing.
+
+### `src/map/` (Documented in `docs/MAP_CATALOG.md`)
+- `src/map/data/worldCountries.ts` — `WORLD_COUNTRIES` (`242` Natural Earth 50m countries) & `COUNTRY_BY_ISO3` in Web Mercator (`4096×4096`).
+- `src/map/data/worldCities.ts` — `WORLD_CITIES` (`1,265` populated places) + `HISTORICAL_CITIES_SUPPLEMENT` (`29` key historical cities/capitals).
+- `src/map/projection.ts` — `MAP_WORLD_SIZE`, `MAP_MIN_LAT`, `MAP_MAX_LAT`, `latLonToMap`, `mapToLatLon`, `computeViewportTransform`, `fitCountries`, `buildGreatCircleOrArcPath`, `samplePathPointAndAngle`, `slicePointsByProgress`, `worldToStage`, `resolveCountryRecord`.
+- `src/map/mapRenderer.ts` — `renderMapLayer()` (`<g>` for `renderer.ts`) and `renderMapSvg()` (standalone `<svg>` for Atlas Explorer/tests): deep teal ocean, country fills, `customRegions`, `#map-relief` multiply land mask, crisp borders, yellow city dots + labels, region labels, animated solid/dashed/flight arrows with auto-orienting `traveler` glyphs (`bomber_plane`, `battleship`, `troop_column`), and `unitOverlays`.
+- `src/map/index.ts` — Barrel exporting projection, rendering, data, plus `findCountry`, `findCity`, `getCitiesByCountry`, `listAllCountries`, `searchCountries`, `searchCities`.
+
+### `src/assets/`
+- `src/assets/flags.ts` — `FLAG_CODES` (`41` national & historical flags), `normalizeFlagCode`, `renderFlag` (`rect` | `circle` | `shield`), `renderWallFlagpole`.
+- `src/assets/characters/` — `renderCharacter()`, `CHARACTER_SPEECH_ANCHORS`, `getCharacterSpeechAnchor()`, `renderSpeechBubble()`, `renderAnnotation()`, shared torso/head/stick-arm/8-FPS-mouth helpers (`shared.ts`), plus `historicalSoldier.ts` (`soldier`), `historicalOfficer.ts` (`officer`), `historicalLeader.ts` (`leader`), `crowdFormation.ts` (`crowd_formation`).
+- `src/assets/backdrops/` — `renderBackdrop()` + `woodenBarracks.ts`, `warRoomOffice.ts`, `infographicBackdrop.ts`, `diplomaticHall.ts`.
+- `src/assets/props/` — `renderProp()` + `bomberPlane.ts`, `battleship.ts`, `explosionBurst.ts`, `waxEnvelope.ts`, `stampBanner.ts`, `statCounter.ts`.
+- `src/assets/index.ts` — Top-level asset barrel.
+
+### `src/audio/` (Documented in `docs/AUDIO_CATALOG.md` & `docs/VOICE_CATALOG.md`)
+- `src/audio/voices.ts` — `VOICE_CATALOG` (`30` Gemini TTS voices), `CHARACTER_VOICE_PRESETS` / `CHARACTER_VOICE_PRESET_CATALOG` (`34` historical character/narrator presets), `filterVoiceCatalog()`.
+- `src/audio/sfx/` — `types.ts`, `shared.ts`, `index.ts` (`PROCEDURAL_SFX_MODULES`, `PROCEDURAL_SFX_REGISTRY`, `AUDIO_CLIP_CATALOG`), and `12` standalone modular SFX files (`whoosh.ts`, `stampSlam.ts`, `pop.ts`, `morseBeep.ts`, `planePropeller.ts`, `artilleryBoom.ts`, `drumRoll.ts`, `marchSnare.ts`, `paperRustle.ts`, `typewriterTick.ts`, `tensionPulse.ts`, `victoryBrass.ts`).
+- `src/audio/soundEngine.ts` — `HistorySoundEngine` (`triggerCuesForFrame`, `triggerClipsForFrame`, `syncClipsAtTime`, `preloadClips`, `renderOfflineAudio`, `createRecordingStream`, `stopRecordingStream`, `resumeContext`, `stopAllClips`).
+
+### `src/scenes/` & `src/ui/`
+- `src/scenes/zimmermannTelegram.ts` — `ZIMMERMANN_TELEGRAM_SCENE` (`id: 'zimmermann-telegram'`, `31.6s`, `540×960`: US-Mexico border map → London War Room with 8 FPS British officer voiceover → Transatlantic `WAR!` + Gemini TTS narration & dynamic 3-section BGM).
+- `src/scenes/warsawAirlift1944.ts` — `WARSAW_AIRLIFT_1944_SCENE` (`id: 'warsaw-airlift-1944'`, `34.8s`, `540×960`: Polish barracks with 8 FPS resistance fighter voiceover → `28,000`/`40,000` infographic → August 1944 Europe airlift + Gemini TTS narration & dynamic 3-section BGM).
+- `src/scenes/index.ts` — Exports showcase scenes & `SHOWCASE_SCENES`.
+- `src/ui/app.ts` & `src/main.ts` — Dark-slate vertical 9:16 Studio UI (`mountHistoryStudio`), `SCENE_REGISTRY`, `getUniqueRegisteredScenes`, `getSwitcherScenes`, `parseStudioUrlParams`, `ASSET_CATALOG_ITEMS` (`17` items), `renderAssetPreviewSvg`, Shorts Safe-Zone toggle (`#chk-safe-zone`), `#map-relief` toggle (`#chk-map-relief`), Timeline Scrubber, Live Node Telemetry, 1080p/720p Vertical + Landscape MP4 Export (`document.body.dataset.exportState`), and interactive **World Atlas Explorer** (`#tab-atlas`).
+
+### `scripts/`, `vendor/`, `public/`, `exports/`, `docs/`, `tests/`
+- `scripts/studio-cli.mjs` — Zero-dependency CLI (`typecheck`, `test`, `build`, `dev` on port `5176` with `POST /__studio/save-export` & `POST /__studio/generate-speech`, `export` headless MP4).
+- `scripts/ts-loader-hooks.mjs` — On-the-fly `.ts` loader hooks for `agy-node`.
+- `scripts/vcs.mjs` — Unified native `git` / `vendor/isomorphic-git` CLI (`check`, `init`, `status`, `add`, `commit`, `log`).
+- `scripts/generate_audio.mjs` — Zero-dependency Gemini TTS + WAV SFX CLI (`tts`, `dialogue`, `voice-design`, `voices`, `set-key`, `check-key`, `sfx`, `tone`, `info`).
+- `scripts/build_world_map_data.mjs` — Natural Earth 50m downloader/generator for `worldCountries.ts` & `worldCities.ts`.
+- `scripts/sfx/` — Standalone pure-JS `.wav` generators (`historyTensionBgm.mjs`, `wartimeMarchBgm.mjs`, `telegraphDispatch.mjs`, `bomberSquadron.mjs`, `artilleryImpact.mjs`, `zimmermannTelegramBgm.mjs`, `warsawAirliftBgm.mjs`, `shared.mjs`, `index.mjs`) outputting to `public/audio/` alongside the 8 bundled Gemini TTS voiceover WAVs.
+- `vendor/` — Pure-JS bundled `typescript`, `mp4-muxer`, `vitest-shim`, `isomorphic-git`, and `node-shim.d.ts`.
+- `docs/` — `ARCHITECTURE.md`, `STYLE_GUIDE.md`, `MAP_CATALOG.md`, `AUDIO_CATALOG.md`, `VOICE_CATALOG.md`, `PLANS.md`.
+- `tests/` — Vitest-shim unit & integration test suites (`studio-cli.mjs test`).
+
+---
+
+## 3. Standalone CLI & Dev Server Endpoints
+
+- **Typecheck**: `agy-node scripts/studio-cli.mjs typecheck`
+- **Tests**: `agy-node scripts/studio-cli.mjs test`
+- **Build**: `agy-node scripts/studio-cli.mjs build`
+- **Headless MP4 Export**: `agy-node scripts/studio-cli.mjs export --scene zimmermann-telegram --resolution 1080p`
+- **Dev Server**: `agy-node scripts/studio-cli.mjs dev` → `http://localhost:5176`
+  - `POST /__studio/save-export?filename=<name>.mp4` → writes to `exports/`
+  - `POST /__studio/generate-speech` → runs `scripts/generate_audio.mjs` into `public/audio/`
+- **VCS**: `agy-node scripts/vcs.mjs check` / `init` / `status` / `commit -m "..."` / `log`

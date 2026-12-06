@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <clipPath id="globe-clip">
+      <circle cx="122" cy="128" r="78" />
+    </clipPath>
+    <filter id="badge-shadow" x="-10%" y="-10%" width="125%" height="125%">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+  </defs>
+
+  <!-- Rounded dark slate studio tile -->
+  <rect x="16" y="16" width="224" height="224" rx="36" ry="36"
+        fill="#0F172A" stroke="#334155" stroke-width="4" />
+
+  <!-- Subtle inner border -->
+  <rect x="24" y="24" width="208" height="208" rx="28" ry="28"
+        fill="none" stroke="#1E293B" stroke-width="2" />
+
+  <!-- Globe ocean sphere -->
+  <g filter="url(#badge-shadow)">
+    <circle cx="122" cy="128" r="78" fill="#0F4C64" stroke="#1C1B18" stroke-width="5" />
+
+    <g clip-path="url(#globe-clip)">
+      <!-- Latitude / longitude gridlines -->
+      <ellipse cx="122" cy="128" rx="38" ry="78" fill="none" stroke="#1A6A87" stroke-width="2" />
+      <line x1="44" y1="96" x2="200" y2="96" stroke="#1A6A87" stroke-width="2" />
+      <line x1="44" y1="128" x2="200" y2="128" stroke="#1A6A87" stroke-width="2" />
+      <line x1="44" y1="160" x2="200" y2="160" stroke="#1A6A87" stroke-width="2" />
+
+      <!-- Stylized crisp vector continents (Americas / Europe-Africa) -->
+      <path d="M58,80 L84,72 L96,86 L88,108 L100,124 L92,146 L104,174 L88,186 L76,162 L78,136 L62,118 L54,96 Z"
+            fill="#B8A88A" stroke="#1C1B18" stroke-width="3" stroke-linejoin="round" />
+      <path d="M124,70 L166,68 L184,88 L174,104 L148,106 L136,118 L120,108 L118,86 Z"
+            fill="#E57A9E" stroke="#1C1B18" stroke-width="3" stroke-linejoin="round" />
+      <path d="M126,120 L162,118 L182,138 L172,172 L150,188 L134,168 L128,144 Z"
+            fill="#98A07D" stroke="#1C1B18" stroke-width="3" stroke-linejoin="round" />
+
+      <!-- Dashed flight / campaign arc across globe -->
+      <path d="M90,104 Q122,76 150,90"
+            fill="none" stroke="#FACC15" stroke-width="4" stroke-linecap="round" stroke-dasharray="7 6" />
+      <polygon points="155,92 143,84 146,96" fill="#FACC15" stroke="#1C1B18" stroke-width="1.5" stroke-linejoin="round" />
+    </g>
+
+    <!-- Crisp globe rim highlight & outline -->
+    <circle cx="122" cy="128" r="78" fill="none" stroke="#1C1B18" stroke-width="5" />
+  </g>
+
+  <!-- Yellow Map Pin Badge (top-left of globe) -->
+  <g transform="translate(86, 76)" filter="url(#badge-shadow)">
+    <path d="M0,-28 C-14,-28 -24,-18 -24,-4 C-24,14 0,34 0,34 C0,34 24,14 24,-4 C24,-18 14,-28 0,-28 Z"
+          fill="#FFD426" stroke="#1C1B18" stroke-width="4" stroke-linejoin="round" />
+    <circle cx="0" cy="-5" r="8" fill="#DC2626" stroke="#1C1B18" stroke-width="3" />
+  </g>
+
+  <!-- High-Contrast Play Button Badge (bottom-right) -->
+  <g transform="translate(182, 178)" filter="url(#badge-shadow)">
+    <circle cx="0" cy="0" r="34" fill="#D9388A" stroke="#1C1B18" stroke-width="4.5" />
+    <polygon points="-9,-14 -9,14 16,0" fill="#FFFFFF" stroke="#1C1B18" stroke-width="3" stroke-linejoin="round" />
+  </g>
+</svg>

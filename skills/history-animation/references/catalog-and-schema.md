@@ -1,0 +1,122 @@
+# Animated History Studio — Asset Catalog & TypeScript Schema Reference
+
+> Authoritative reference companion to [history-animation](../SKILL.md).
+> All types live in `<workspace>/src/engine/schema.ts`; all design tokens in `<workspace>/src/theme/tokens.ts`.
+
+---
+
+## 1. Characters (`CharacterKind` — 4 Parameterized Rigs)
+
+| `CharacterKind` | Renderer | File | Description |
+|---|---|---|---|
+| `'soldier'` | `renderHistoricalSoldier` | `src/assets/characters/historicalSoldier.ts` | OverSimplified/MapLore soldier (`+X` facing) with configurable `uniformColor`, `helmetStyle` (`brodie`, `stahlhelm`, `polish_wz31`, `campaign`, `none`), helmet & shoulder `flagCode` patches, rifle/bayonet, and `squadCount` (`1..3` side-by-side). |
+| `'officer'` | `renderHistoricalOfficer` | `src/assets/characters/historicalOfficer.ts` | Suit/tunic with `tieColor`, lapel `flagCode` pin, `glasses`, `mustache`, `hairStyle` (`side_part`, `slick`, `bald`, `short`), `hairColor`, stick arms, and optional telegram (`holding_paper`) or pointer (`pointing`). |
+| `'leader'` | `renderHistoricalLeader` | `src/assets/characters/historicalLeader.ts` | Historical monarch/statesperson/commander with `peaked_cap`, `top_hat`, `crown`, or hair, frock coat/uniform, sash, and medals. |
+| `'crowd_formation'` | `renderCrowdFormation` | `src/assets/characters/crowdFormation.ts` | Perspective rows of soldiers (`squadCount`) plus optional tiny `comparisonSoldier` with ground shadow for troop-scale infographics (`28,000` vs `40,000`). |
+
+**`CharacterState` (6 states)**: `'idle' | 'talking' | 'pointing' | 'marching' | 'saluting' | 'holding_paper'`  
+**`CharacterExpression` (7 expressions)**: `'neutral' | 'angry' | 'worried' | 'determined' | 'shocked' | 'smug' | 'sad'`  
+**`HelmetStyle` (8 styles)**: `'brodie' | 'stahlhelm' | 'polish_wz31' | 'campaign' | 'peaked_cap' | 'top_hat' | 'crown' | 'none'`  
+**Speech Anchors (`CHARACTER_SPEECH_ANCHORS`)**: `soldier: { x: 0, y: -116 }`, `officer: { x: 0, y: -124 }`, `leader: { x: 0, y: -132 }` (`-144` for `top_hat`, `-138` for `crown` via `getCharacterSpeechAnchor`), `crowd_formation: { x: 0, y: -138 }`.
+
+---
+
+## 2. Backdrops (`BackdropKind` — 5 Stage Types)
+
+| `BackdropKind` | Renderer | File | Key Options |
+|---|---|---|---|
+| `'wooden_barracks'` | `renderWoodenBarracks` | `src/assets/backdrops/woodenBarracks.ts` | A-frame wooden planks, floor grid, night window with optional crescent moon (`showMoon`). |
+| `'war_room_office'` | `renderWarRoomOffice` | `src/assets/backdrops/warRoomOffice.ts` | Sage-green wall & wainscoting, wooden floorboards, twin filing cabinets, Morse chalkboard (`wallLabel`), hanging wax envelopes (`showEnvelopes`), wall flag (`wallFlagCode`). |
+| `'infographic_backdrop'` | `renderInfographicBackdrop` | `src/assets/backdrops/infographicBackdrop.ts` | Clean white/studio graphic stage for troop counts and scale callouts. |
+| `'diplomatic_hall'` | `renderDiplomaticHall` | `src/assets/backdrops/diplomaticHall.ts` | Wood-paneled treaty hall with framed map, treaty table, and optional `wallFlagCode`. |
+| `'solid'` | `renderBackdrop` | `src/assets/backdrops/index.ts` | Full-stage solid fill (`primaryColor`). |
+
+---
+
+## 3. Props (`PropKind` — 6 Built-In Props)
+
+| `PropKind` | Renderer | File | Key Options |
+|---|---|---|---|
+| `'bomber_plane'` | `renderBomberPlane` | `src/assets/props/bomberPlane.ts` | Top-down twin-engine bomber (`variant: 'allied' | 'axis'`, `flagCode` roundels). |
+| `'battleship'` | `renderBattleship` | `src/assets/props/battleship.ts` | Top-down naval warship (`variant`, `color`, `flagCode`). |
+| `'explosion_burst'` | `renderExplosionBurst` | `src/assets/props/explosionBurst.ts` | Comic yellow/orange/red starburst (`color`, `secondaryColor`). |
+| `'wax_envelope'` | `renderWaxEnvelope` | `src/assets/props/waxEnvelope.ts` | Cream dispatch envelope with red wax seal. |
+| `'stamp_banner'` | `renderStampBanner` | `src/assets/props/stampBanner.ts` | `variant: 'red_stamp'` (tilted red outline box e.g. `'WAR!'`) or `'white_pill'` (tilted white pill with dark outline/shadow e.g. `'LEFT WEEKS AGO'`). |
+| `'stat_counter'` | `renderStatCounter` | `src/assets/props/statCounter.ts` | Bold yellow outlined stat number (`text: '28,000'`, `'40,000'`) with drop shadow. |
+
+---
+
+## 4. Flags (`src/assets/flags.ts` — 41 National & Historical Flags)
+
+`FLAG_CODES`: `'USA' | 'GBR' | 'POL' | 'DEU' | 'DEU_IMP' | 'FRA' | 'ITA' | 'RUS' | 'USSR' | 'MEX' | 'JPN' | 'CHN' | 'ESP' | 'SWE' | 'NOR' | 'AUT' | 'AUT_HUN' | 'TUR' | 'OTT' | 'GRC' | 'CAN' | 'BRA' | 'IND' | 'UKR' | 'EGY' | 'ISR' | 'KOR' | 'VNM' | 'AUS' | 'NZL' | 'NLD' | 'BEL' | 'CHE' | 'PRT' | 'FIN' | 'DNK' | 'IRL' | 'ARG' | 'HUN' | 'ROU' | 'CZE'`.  
+Helpers: `normalizeFlagCode(code)`, `renderFlag(code, opts?)`, `renderWallFlagpole(code, opts?)`.
+
+---
+
+## 5. Core TypeScript Interfaces (`src/engine/schema.ts`)
+
+```typescript
+export type EasingKind = 'linear' | 'easeOutCubic' | 'easeInOutCubic' | 'easeOutBack';
+
+export interface BaseSceneNode {
+  id: string;
+  zIndex: number;
+  x: number;
+  y: number;
+  scale?: number;
+  rotate?: number;
+  flipX?: boolean;
+  opacity?: number;
+  visible?: boolean;
+}
+
+export interface SubtitleCue {
+  id?: string;
+  startTime: number;
+  endTime: number;
+  text: string;             // Short 1-3 word kinetic Shorts subtitle
+  color?: ColorToken | string;
+  popDurationSec?: number;  // Default: 0.12
+}
+
+export interface StoryAct {
+  id: string;
+  title: string;
+  startTime: number;
+  endTime: number;
+  caption: string;
+  dateLabel?: string;       // Overrides scene.dateLabel when active
+}
+
+export type AudioCueKind =
+  | 'whoosh' | 'stamp_slam' | 'pop' | 'morse_beep'
+  | 'plane_propeller' | 'artillery_boom' | 'drum_roll' | 'march_snare'
+  | 'paper_rustle' | 'typewriter_tick' | 'tension_pulse' | 'victory_brass';
+
+export interface SceneDefinition {
+  id: string;
+  title: string;
+  subtitle?: string;
+  dateLabel?: string;
+  durationSec: number;
+  width?: number;           // Default: 540
+  height?: number;          // Default: 960
+  fps?: number;             // Default: 30
+  acts: StoryAct[];
+  subtitles?: SubtitleCue[];
+  nodes: SceneNode[];
+  timeline: TimelineTrack[];
+  camera?: CameraKeyframe[];
+  audioCues?: AudioNoteCue[];
+  audioClips?: AudioClipCue[];
+}
+```
+
+Full union types (`MapNode`, `BackdropNode`, `CharacterNode`, `PropNode`, `AnnotationNode`, `NodeKeyframe`, `CameraKeyframe`, `AudioNoteCue`, `AudioClipCue`) are exported from `src/engine/schema.ts`.
+
+---
+
+## 6. Studio Registry (`SCENE_REGISTRY` & `ASSET_CATALOG_ITEMS` in `src/ui/app.ts`)
+
+- `SCENE_REGISTRY` maps `'1'`, `'zimmermann'`, `'zimmermann-telegram'` → `ZIMMERMANN_TELEGRAM_SCENE` (`31.6s`, `540×960`) and `'2'`, `'warsaw'`, `'warsaw-airlift-1944'` → `WARSAW_AIRLIFT_1944_SCENE` (`34.8s`, `540×960`).
+- `ASSET_CATALOG_ITEMS` exposes `17` interactive preview cards across Backdrops, Characters, Props, and Flags.
