@@ -49,7 +49,7 @@ import { TOKENS, svgUrl } from '../theme/tokens';
    - **Backdrops (`type: 'backdrop'`)**: `wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`, or `solid`.
    - **Maps (`type: 'map'`)**: Delegated to `renderMapLayer()` (`src/map/mapRenderer.ts`) with Natural Earth 50m countries, `#map-relief` multiply shading, `customRegions`, `cities`, `regionLabels`, animated `arrows` + `traveler` icons, and `unitOverlays`.
    - **Characters (`type: 'character'`)**, **Props (`type: 'prop'`)**, and **Annotations (`type: 'annotation'`)** (passing `facingAngle`, `armPose`, `leftArmPose`, `rightArmPose`, `headTilt`, and `expression`).
-3. **Character Speech/Thought Bubbles**: Rendered above all nodes inside `#camera-rig` via `CHARACTER_SPEECH_ANCHORS` (`getCharacterSpeechAnchor`), automatically clamping bubble `x` (with `~16px` margin + half-width) and `y` inside stage bounds so hero-scale (`2.8–3.3`) or edge-positioned character bubbles never clip, and never mirroring text when `flipX: true`.
+3. **No Character Speech/Thought Bubbles — Kinetic Yellow Subtitles Only**: **Do NOT place speech or thought text bubbles (`speechText` / `speechStyle`) above characters.** Display all spoken narration and character dialogue exclusively via the bottom-center bold italic yellow (`#FFD426`) kinetic `subtitles[]` layer (`1–3` uppercase words per beat), while driving `isSpeaking: true` (`8 FPS` `mouthFrameIndex`) on speaking characters during their exact WAV window. *(Note: `renderer.ts` retains internal `CHARACTER_SPEECH_ANCHORS` / clamped bubble support solely for backward schema compatibility.)*
 4. **HUD Layer (`#layer-hud`, unaffected by camera pan/zoom)**:
    - **Top-Right Date/Era Stamp (`#hud-date-stamp`)**: Uses `activeAct.dateLabel ?? scene.dateLabel` in bold condensed uppercase white with dark outline.
    - **Bottom-Center Kinetic Shorts Subtitles (`#hud-subtitles`)**: Renders `subtitles: SubtitleCue[]` (`1–3` uppercase `#FFD426` bold italic words with `easeOutBack` pop-in above `safeZone.bottom`).
@@ -161,7 +161,7 @@ URL parameters: `?scene=<id|key>`, `?footage=<actId>`, `?t=<seconds>`, `?autopla
 | `10–25` | Characters (`soldier`, `officer`, `leader`, `crowd_formation`) |
 | `26–35` | Props (`bomber_plane`, `battleship`, `explosion_burst`, `wax_envelope`, `stamp_banner`, `stat_counter`) |
 | `36–45` | Manual `AnnotationNode` overlays & callouts |
-| *(Auto HUD)* | Character speech bubbles (`#camera-rig` top) + Date stamp & Kinetic subtitles (`#layer-hud`) |
+| *(Auto HUD)* | Date stamp (`#hud-date-stamp`) & Kinetic `#FFD426` subtitles (`#hud-subtitles` — all narration & character dialogue) |
 
 ---
 

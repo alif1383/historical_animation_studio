@@ -54,9 +54,12 @@ describe('Crisp Vector 9:16 Renderer & Showcase Scenes', () => {
 
     const beat2Officer = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, 15.0);
     expect(beat2Officer).toContain('INVADE THE U.S.!');
+    expect(beat2Officer).not.toContain('data-character-speech');
+    expect(beat2Officer).not.toContain('data-bubble');
 
     const beat2Comedy = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, 17.8);
     expect(beat2Comedy).toContain('british-boss');
+    expect(beat2Comedy).not.toContain('data-character-speech');
 
     const beat3 = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, 28.5);
     expect(beat3).toContain('APRIL 6, 1917');
@@ -64,13 +67,16 @@ describe('Crisp Vector 9:16 Renderer & Showcase Scenes', () => {
     expect(beat3).toContain('WAR!');
   });
 
-  it('renders all 3 beats of warsaw-airlift-1944 cleanly across key timestamps', () => {
+  it('renders all 3 beats of warsaw-airlift-1944 cleanly across key timestamps without overhead speech bubbles', () => {
     const beat1Narrator = renderSceneToSvg(WARSAW_AIRLIFT_1944_SCENE, 7.0);
     expect(beat1Narrator).toContain('ARMY');
-    expect(beat1Narrator).not.toContain('WE HOLD WARSAW!');
+    expect(beat1Narrator).not.toContain('HOLD WARSAW');
+    expect(beat1Narrator).not.toContain('data-character-speech');
 
     const beat1Soldier = renderSceneToSvg(WARSAW_AIRLIFT_1944_SCENE, 10.5);
-    expect(beat1Soldier).toContain('WE HOLD WARSAW!');
+    expect(beat1Soldier).toContain('HOLD WARSAW');
+    expect(beat1Soldier).not.toContain('data-character-speech');
+    expect(beat1Soldier).not.toContain('data-bubble');
 
     const beat2 = renderSceneToSvg(WARSAW_AIRLIFT_1944_SCENE, 19.0);
     expect(beat2).toContain('28,000');
@@ -84,6 +90,20 @@ describe('Crisp Vector 9:16 Renderer & Showcase Scenes', () => {
     expect(beat3).toContain('WARSAW');
     expect(beat3).toContain('WANTED');
     expect(beat3).toContain('data-traveler="bomber_plane"');
+
+    // Sweep every beat of both scenes: zero character speech bubbles, kinetic #FFD426 subtitles active
+    for (const t of [1.0, 6.2, 8.9, 11.0, 15.2, 17.8, 22.0, 28.5]) {
+      const svg = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, t);
+      expect(svg).not.toContain('data-character-speech');
+      expect(svg).toContain('data-hud="subtitles"');
+      expect(svg).toContain('fill="#FFD426"');
+    }
+    for (const t of [1.0, 7.0, 10.5, 13.0, 16.0, 19.0, 23.0, 32.0]) {
+      const svg = renderSceneToSvg(WARSAW_AIRLIFT_1944_SCENE, t);
+      expect(svg).not.toContain('data-character-speech');
+      expect(svg).toContain('data-hud="subtitles"');
+      expect(svg).toContain('fill="#FFD426"');
+    }
   });
 
   it('supports all 5 facingAngles, 14 curved armPoses, 14 expressions, and neck-pivot headTilt', () => {

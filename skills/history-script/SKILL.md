@@ -64,7 +64,7 @@ For **every** speaking role, define:
 ### Script-Level Dialogue & Mouth-Sync Rules
 - **Sequential Turns by Default**: Schedule consecutive lines cleanly (`0.15–0.4s` gap). Never overlap speakers unless explicitly marked **`[INTENTIONAL OVERLAP]`**.
 - **Finish Every Line Before Cuts**: Size each beat so every spoken line completes cleanly (`+0.25–0.5s` beat before cutting) unless explicitly marked **`[INTENTIONAL CUT-OFF]`**.
-- **8 FPS On-Screen Mouth Animation**: Tag every on-screen speaker so animators drive `isSpeaking: true` + `mouthFrameIndex` (`8 FPS`) during their exact clip window, and keep `speechText` bubbles concise (`~18–28` chars) when used.
+- **8 FPS On-Screen Mouth Animation & Kinetic Subtitles Only (No Speech Bubbles)**: **Do NOT place speech or thought text bubbles above characters.** Display all spoken narration and character dialogue exclusively via the bottom-center bold italic yellow (`#FFD426`) kinetic `subtitles[]` layer (`1–3` uppercase words per beat, synced to voiceover timestamps), while tagging every on-screen speaker so animators drive `isSpeaking: true` + `mouthFrameIndex` (`8 FPS`) during their exact spoken WAV window.
 
 ---
 

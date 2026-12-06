@@ -51,16 +51,19 @@ export const ZIMMERMANN_TELEGRAM_SCENE: SceneDefinition = {
     { id: 'sub-1', startTime: 0.2, endTime: 1.9, text: 'IN 1916' },
     { id: 'sub-2', startTime: 1.9, endTime: 3.6, text: 'U.S. TROOPS' },
     { id: 'sub-3', startTime: 3.6, endTime: 5.3, text: 'CHASED VILLA' },
-    { id: 'sub-4', startTime: 5.3, endTime: 7.7, text: 'PULLED' },
+    { id: 'sub-4', startTime: 5.3, endTime: 6.7, text: 'PULLED' },
+    { id: 'sub-4b', startTime: 6.7, endTime: 7.8, text: 'RECKLESS GAMBLE' },
     { id: 'sub-5', startTime: 8.3, endTime: 10.3, text: 'ROOM 40' },
     { id: 'sub-6', startTime: 10.3, endTime: 12.2, text: 'BRITISH' },
     { id: 'sub-7', startTime: 12.2, endTime: 14.0, text: 'CRACKED IT' },
-    { id: 'sub-8', startTime: 14.1, endTime: 17.5, text: 'INVADE THE U.S.!' },
-    { id: 'sub-9', startTime: 17.6, endTime: 20.6, text: 'TO WASHINGTON' },
+    { id: 'sub-8', startTime: 14.1, endTime: 15.9, text: 'INVADE THE U.S.!' },
+    { id: 'sub-8b', startTime: 15.9, endTime: 17.6, text: 'UNITED STATES!' },
+    { id: 'sub-9', startTime: 17.6, endTime: 19.0, text: 'SEND THIS' },
+    { id: 'sub-9b', startTime: 19.0, endTime: 20.6, text: 'TO WASHINGTON!' },
     { id: 'sub-10', startTime: 21.3, endTime: 23.8, text: 'SECRET PLOT' },
-    { id: 'sub-11', startTime: 23.8, endTime: 26.4, text: 'GERMANY' },
-    { id: 'sub-12', startTime: 26.4, endTime: 28.8, text: 'APRIL 6, 1917' },
-    { id: 'sub-13', startTime: 28.8, endTime: 31.2, text: 'TOTAL WAR' },
+    { id: 'sub-11', startTime: 23.8, endTime: 26.2, text: 'NO NEUTRALITY' },
+    { id: 'sub-12', startTime: 26.2, endTime: 28.6, text: 'APRIL 6, 1917' },
+    { id: 'sub-13', startTime: 28.6, endTime: 31.2, text: 'DECLARED WAR' },
   ],
 
   nodes: [
@@ -191,7 +194,6 @@ export const ZIMMERMANN_TELEGRAM_SCENE: SceneDefinition = {
       mustache: true,
       hairStyle: 'side_part',
       isSpeaking: false,
-      speechText: '',
       zIndex: 9,
       x: 345,
       y: 825,
@@ -216,9 +218,6 @@ export const ZIMMERMANN_TELEGRAM_SCENE: SceneDefinition = {
       mustache: true,
       hairStyle: 'side_part',
       isSpeaking: false,
-      speechText: '',
-      speechStyle: 'speech',
-      speechTail: 'bottom-center',
       zIndex: 10,
       x: -110,
       y: 835,
@@ -471,7 +470,7 @@ export const ZIMMERMANN_TELEGRAM_SCENE: SceneDefinition = {
     {
       nodeId: 'british-officer',
       keyframes: [
-        { time: 0, visible: false, isSpeaking: false, speechText: '', hold: true },
+        { time: 0, visible: false, isSpeaking: false, hold: true },
         {
           time: 8.0,
           visible: true,
@@ -483,7 +482,6 @@ export const ZIMMERMANN_TELEGRAM_SCENE: SceneDefinition = {
           expression: 'panic',
           headTilt: 6,
           isSpeaking: false,
-          speechText: '',
           easing: 'easeOutCubic',
         },
         {
@@ -497,7 +495,6 @@ export const ZIMMERMANN_TELEGRAM_SCENE: SceneDefinition = {
           expression: 'panic',
           headTilt: -4,
           isSpeaking: false,
-          speechText: '',
           hold: true,
         },
         {
@@ -512,7 +509,6 @@ export const ZIMMERMANN_TELEGRAM_SCENE: SceneDefinition = {
           expression: 'shocked',
           headTilt: 0,
           isSpeaking: false,
-          speechText: '',
           hold: true,
         },
         {
@@ -527,7 +523,6 @@ export const ZIMMERMANN_TELEGRAM_SCENE: SceneDefinition = {
           expression: 'panic',
           headTilt: 3,
           isSpeaking: true,
-          speechText: 'INVADE THE U.S.!',
           hold: true,
         },
         {
@@ -542,7 +537,6 @@ export const ZIMMERMANN_TELEGRAM_SCENE: SceneDefinition = {
           expression: 'worried',
           headTilt: 0,
           isSpeaking: true,
-          speechText: '',
           hold: true,
         },
         {
@@ -557,7 +551,6 @@ export const ZIMMERMANN_TELEGRAM_SCENE: SceneDefinition = {
           expression: 'determined',
           headTilt: -3,
           isSpeaking: true,
-          speechText: 'SEND TO WASHINGTON!',
           hold: true,
         },
         {
@@ -572,10 +565,9 @@ export const ZIMMERMANN_TELEGRAM_SCENE: SceneDefinition = {
           expression: 'determined',
           headTilt: 0,
           isSpeaking: false,
-          speechText: '',
           hold: true,
         },
-        { time: 21.0, visible: false, isSpeaking: false, speechText: '', hold: true },
+        { time: 21.0, visible: false, isSpeaking: false, hold: true },
       ],
     },
 

@@ -109,11 +109,11 @@ describe('Timeline & Smooth 30 FPS / 8 FPS Mouth Clock', () => {
     expect(zBeat2Narrator.nodes['bg-london-warroom'].visible).toBe(true);
     expect(zBeat2Narrator.nodes['british-officer'].visible).toBe(true);
     expect(zBeat2Narrator.nodes['british-officer'].isSpeaking).toBe(false);
-    expect(zBeat2Narrator.nodes['british-officer'].speechText).toBe('');
+    expect(zBeat2Narrator.nodes['british-officer'].speechText).toBeUndefined();
 
     const zBeat2Officer = evaluateSceneAtTime(ZIMMERMANN_TELEGRAM_SCENE, 15.0);
     expect(zBeat2Officer.nodes['british-officer'].isSpeaking).toBe(true);
-    expect(zBeat2Officer.nodes['british-officer'].speechText).toBe('INVADE THE U.S.!');
+    expect(zBeat2Officer.nodes['british-officer'].speechText).toBeUndefined();
 
     const zBeat2Sprint = evaluateSceneAtTime(ZIMMERMANN_TELEGRAM_SCENE, 8.9);
     expect(zBeat2Sprint.nodes['british-officer'].x).toBeGreaterThan(-110);
@@ -132,22 +132,22 @@ describe('Timeline & Smooth 30 FPS / 8 FPS Mouth Clock', () => {
 
     const zBeat2PostOfficer = evaluateSceneAtTime(ZIMMERMANN_TELEGRAM_SCENE, 20.7);
     expect(zBeat2PostOfficer.nodes['british-officer'].isSpeaking).toBe(false);
-    expect(zBeat2PostOfficer.nodes['british-officer'].speechText).toBe('');
+    expect(zBeat2PostOfficer.nodes['british-officer'].speechText).toBeUndefined();
 
     // Warsaw Airlift 1944 Beat 1 strict 8 FPS mouth-sync + Beat 2 + Beat 3
     const wBeat1Narrator = evaluateSceneAtTime(WARSAW_AIRLIFT_1944_SCENE, 5.0);
     expect(wBeat1Narrator.nodes['polish-squad'].visible).toBe(true);
     expect(wBeat1Narrator.nodes['polish-squad'].scale).toBeGreaterThanOrEqual(2.5);
     expect(wBeat1Narrator.nodes['polish-squad'].isSpeaking).toBe(false);
-    expect(wBeat1Narrator.nodes['polish-squad'].speechText).toBe('');
+    expect(wBeat1Narrator.nodes['polish-squad'].speechText).toBeUndefined();
 
     const wBeat1Soldier = evaluateSceneAtTime(WARSAW_AIRLIFT_1944_SCENE, 10.5);
     expect(wBeat1Soldier.nodes['polish-squad'].isSpeaking).toBe(true);
-    expect(wBeat1Soldier.nodes['polish-squad'].speechText).toBe('WE HOLD WARSAW!');
+    expect(wBeat1Soldier.nodes['polish-squad'].speechText).toBeUndefined();
 
     const wBeat1PostSoldier = evaluateSceneAtTime(WARSAW_AIRLIFT_1944_SCENE, 14.5);
     expect(wBeat1PostSoldier.nodes['polish-squad'].isSpeaking).toBe(false);
-    expect(wBeat1PostSoldier.nodes['polish-squad'].speechText).toBe('');
+    expect(wBeat1PostSoldier.nodes['polish-squad'].speechText).toBeUndefined();
 
     const wBeat2 = evaluateSceneAtTime(WARSAW_AIRLIFT_1944_SCENE, 19.0);
     expect(wBeat2.nodes['bg-infographic'].visible).toBe(true);

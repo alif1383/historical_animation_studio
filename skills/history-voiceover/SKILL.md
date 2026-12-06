@@ -126,9 +126,10 @@ agy-node "<plugin-root>/skills/history-voiceover/scripts/generate_audio.mjs" inf
 1. **Complete Every Voice Before Beat/Scene Cuts**:
    - Size each act/beat (`endTime >= clip.startTime + actualWavDuration + 0.25..0.5s`) so narration finishes cleanly before a `hold: true` comic cut—unless explicitly scripted as **`[INTENTIONAL CUT-OFF]`**.
 2. **Zero Audio Bleed Across Character or Scene Changes**:
-   - Whenever the speaking character leaves or the scene cuts to a new location, cap `AudioClipCue.duration <= transitionTime - startTime`, clear `speechText: ''`, and set `isSpeaking: false`.
+   - Whenever the speaking character leaves or the scene cuts to a new location, cap `AudioClipCue.duration <= transitionTime - startTime` and set `isSpeaking: false`.
+   - **No Overhead Speech/Thought Bubbles**: **Do NOT place speech or thought text bubbles above characters** (`speechText` / `speechStyle`). Display all spoken narration and character dialogue exclusively via the bottom-center bold italic yellow (`#FFD426`) kinetic `subtitles[]` layer (`1–3` uppercase words per beat, synced to the voiceover WAV timestamps).
 3. **Stepped 8 FPS Speaking Mouth Animation**:
-   - Set `isSpeaking: true` (and `state: 'talking'` when appropriate) across the exact `[startTime, startTime + duration]` window of any on-screen speaking character (`office` / `soldier` / `leader`) so `mouthFrameIndex` (`8 FPS`) animates their mouth cleanly, returning to `isSpeaking: false` when silent.
+   - Set `isSpeaking: true` (and `state: 'talking'` when appropriate) across the exact `[startTime, startTime + duration]` window of any on-screen speaking character (`officer` / `soldier` / `leader`) so `mouthFrameIndex` (`8 FPS`) animates their mouth cleanly, returning to `isSpeaking: false` when silent.
 4. **Never Overlap Speakers Unintentionally**:
    - Schedule consecutive voice clips sequentially with a crisp Shorts gap (`0.15–0.4s`), unless explicitly marked **`[INTENTIONAL OVERLAP]`**.
    - Generating one `.wav` per line makes per-character 8 FPS mouth sync and kinetic yellow `SubtitleCue[]` alignment exact and easy to verify.

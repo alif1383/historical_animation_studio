@@ -55,7 +55,7 @@ Before authoring a new custom asset, check whether an existing parameterized rig
 - `renderOverSimplifiedTorso(...)` — Crisp shaded rectangular torso with dark `#1C1B18` outline and multi-angle collar/button/pocket/pin perspective offsets (`facingAngle`).
 - `renderOverSimplifiedHead(...)` — Circular peach gradient head (`skinPeach` → `skinShadow`) rotating around neck pivot (`headTilt`), 5-angle facial perspective (`front`, `three_quarter_right`, `three_quarter_left`, `side_right`, `side_left`), blinking eyes (`isBlinkFrame` at 30 FPS), **14 vivid expressions** (brows, eye shapes, pupils, comic sweatdrops, mouths including `squint_suspicious`, `deadpan_squint`, `skeptical`, `panic`, `awkward_sweat`, `excited`, `facepalm_groan`), and stepped **8 FPS speaking mouth** (`resolveMouthFrameIndex` + `isSpeaking`).
 - `renderStickArms(...)` — Expressive curved quadratic/cubic Bezier arm paths supporting **14 `ArmPose` values** (`relaxed`, `relaxed_out`, `head_scratch`, `chin_think`, `hands_on_hips`, `pointing_up`, `pointing_forward`, `frantic_wave`, `holding_paper`, `holding_rifle`, `salute`, `facepalm`, `shrug`, `running_pump`) with independent `leftArmPose` / `rightArmPose` overrides.
-- `renderSpeechBubble(opts: SpeechBubbleOptions)` & `renderAnnotation(node: Partial<AnnotationNode>)` — Clean white rounded speech bubbles and thought clouds (`anchorAtTailTip: true`, automatically edge-clamped inside `540×960` by `renderer.ts`).
+- `renderSpeechBubble(opts: SpeechBubbleOptions)` & `renderAnnotation(node: Partial<AnnotationNode>)` — Legacy/optional annotation helper (note: **do NOT** place speech or thought bubbles above characters in historical Shorts; all dialogue renders via kinetic `#FFD426` `subtitles[]`).
 
 ### 2.3 Backdrops (`src/assets/backdrops/` — 540×960 Vector Stages)
 | `BackdropKind` | File | Description |
@@ -91,8 +91,8 @@ When adding a new custom character, backdrop, or prop:
    - Implement expressive eyebrows, eye shapes, pupils, comic sweatdrops, neck-pivot `headTilt`, and mouth shapes across all 14 `CharacterExpression` emotions (`neutral`..`facepalm_groan`).
 4. **Stepped 8 FPS Speaking Mouth Sync**:
    - Any speaking character rig MUST accept `isSpeaking?: boolean` and `mouthFrameIndex?: number`, cycling closed/half-open/open mouth shapes across `mouthFrameIndex` (`8 FPS`) while `isSpeaking` is true (or `state === 'talking'`), across all 5 `facingAngle` views and all 14 expressions, resting closed when silent.
-5. **Head-Top Speech Bubble Anchors (`CHARACTER_SPEECH_ANCHORS`)**:
-   - Register every `CharacterKind` in `CHARACTER_SPEECH_ANCHORS` (`src/assets/characters/index.ts`) and handle tall hats/helmets in `getCharacterSpeechAnchor(...)` so `speechText` bubbles sit directly above the character's head without overlapping hats or flipping text.
+5. **Head-Top Anchor Compatibility (`CHARACTER_SPEECH_ANCHORS`) — No Overhead Bubbles in Scenes**:
+   - Register every `CharacterKind` in `CHARACTER_SPEECH_ANCHORS` (`src/assets/characters/index.ts`) and `getCharacterSpeechAnchor(...)` for type/schema completeness, **but do NOT place speech or thought bubbles above characters in scenes** — display all narration and character dialogue exclusively in bottom-center kinetic `#FFD426` `subtitles[]` alongside `isSpeaking` (`8 FPS` mouth sync).
 6. **Hero-Scale Proportions on `540×960`**:
    - Design characters around ground-feet origin `(0, 0)` spanning `~130–145px` local height so foreground heroes render at **`38%–48%` of stage height (`~360–460px` tall at `scale: 2.8–3.3`)**, reaching ~3/4 the height of 4-drawer filing cabinets, and foreground 3-soldier squads render at `36%–45%` height (`scale: 2.5–3.0`) spanning `75%–88%` of stage width. Keep desks waist-high and cabinets placed cleanly along side/rear walls so foreground actors stay unobstructed.
 
