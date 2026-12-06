@@ -75,6 +75,9 @@ Do **not** wait for all code to finish before creating sound, or build assets on
    - Launch (or attempt to launch) the Studio dev server with `IsDaemon: true`: `agy-node scripts/studio-cli.mjs dev` (`http://localhost:5176`). Keep it running.
    - Deliver the clickable `.mp4` link `[<filename>.mp4](file:///<workspace>/exports/<filename>.mp4)` and live preview URL (`http://localhost:5176/?scene=<sceneId>&autoplay=1`), or explain clearly if the dev server could not be started.
    - Whenever new reusable assets were created in `<workspace>`, ask the user if they want to promote them to `<plugin-root>/engine/` via `agy-node "<plugin-root>/scripts/ensure_engine.mjs" --promote-from "<workspace>"`.
+4. **Optional YouTube Shorts Upload** (when requested — load **`skills/history-youtube-upload/SKILL.md`**):
+   - Check auth via `agy-node scripts/studio-cli.mjs youtube check-auth` (or guide Desktop OAuth 2.0 setup + `set-client` + `login`).
+   - Inspect Shorts eligibility (`youtube inspect`) and upload via `agy-node scripts/studio-cli.mjs upload --scene <sceneId> --resolution 1080p --privacy private`, delivering `shortsUrl`, `watchUrl`, and `studioUrl`.
 
 ---
 
@@ -100,3 +103,4 @@ Do **not** wait for all code to finish before creating sound, or build assets on
 | Voiceover, narration & dialogue (Gemini TTS) | `skills/history-voiceover/SKILL.md` | Generating speech, casting voices, API key setup, 8 FPS mouth-sync & cutoff timing |
 | Sound effects, dynamic BGM & `audioClips` | `skills/history-audio/SKILL.md` | Planning/building modular SFX, dynamic BGM, or attaching audio files |
 | Dev server, headless MP4 export & delivery | `skills/history-studio-export/SKILL.md` | Verifying, exporting `.mp4`, launching `:5176`, promoting assets |
+| YouTube OAuth 2.0 & Shorts upload | `skills/history-youtube-upload/SKILL.md` | Checking auth, inspecting MP4, uploading Shorts to YouTube |

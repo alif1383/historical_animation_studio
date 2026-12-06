@@ -62,7 +62,19 @@ agy-node scripts/studio-cli.mjs test
 agy-node scripts/studio-cli.mjs build
 agy-node scripts/studio-cli.mjs dev --port 5176
 agy-node scripts/studio-cli.mjs export --scene zimmermann-telegram --resolution 1080p
+agy-node scripts/studio-cli.mjs youtube check-auth
+agy-node scripts/studio-cli.mjs upload --scene zimmermann-telegram --resolution 1080p --privacy private
 ```
+
+### Optional YouTube Shorts Upload Setup
+Upload exported 9:16 `.mp4` Shorts directly via the zero-dependency YouTube Data API v3 CLI (`scripts/youtube_upload.mjs`, see [`skills/history-youtube-upload/SKILL.md`](skills/history-youtube-upload/SKILL.md)):
+1. Enable **YouTube Data API v3** in Google Cloud Console and create a **Desktop app** OAuth Client ID (`client_secret_*.json`).
+2. Save & authenticate outside the repo (`~/.gemini/config/animated_history_studio/youtube-auth.json`):
+   ```bash
+   agy-node scripts/studio-cli.mjs youtube set-client "<path_to_client_secret.json>"
+   agy-node scripts/studio-cli.mjs youtube login
+   agy-node scripts/studio-cli.mjs upload --scene zimmermann-telegram --resolution 1080p --privacy private
+   ```
 
 ### Export Presets
 - `1080p` — `1080x1920` (9:16 Vertical Shorts Full HD, default)

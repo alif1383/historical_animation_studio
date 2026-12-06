@@ -97,7 +97,9 @@ If `studio-cli.mjs export` cannot find a Chromium/Edge binary on disk, launch th
    `[<filename>.mp4](file:///<workspace>/exports/<filename>.mp4)`
 2. **Live Studio URL** *(or note if dev server could not start)*:
    `http://localhost:5176/?scene=<sceneId>&autoplay=1`
-3. **Ask to Promote New Assets**:
+3. **Optional — Upload Exported Short to YouTube**:
+   - Load **`skills/history-youtube-upload/SKILL.md`** to verify auth (`agy-node scripts/studio-cli.mjs youtube check-auth`) and run `agy-node scripts/studio-cli.mjs upload --scene <sceneId> --resolution 1080p --privacy private` (auto-exporting if needed and returning `shortsUrl` + `studioUrl`).
+4. **Ask to Promote New Assets**:
    Whenever new characters, backdrops, props, map regions, SFX/BGM/voiceovers, or scenes were created in `<workspace>` (such as a scratch workspace), ask the user if they want to promote them into `<plugin-root>/engine/` so future conversations inherit them. If confirmed, run:
    ```bash
    agy-node "<plugin-root>/scripts/ensure_engine.mjs" --promote-from "<workspace>"

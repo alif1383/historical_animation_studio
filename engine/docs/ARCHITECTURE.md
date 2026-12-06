@@ -45,7 +45,8 @@ The **Animated History Studio Engine** is a 100% standalone, declarative 2D vect
 - `src/ui/app.ts` & `src/main.ts` — Dark-slate vertical 9:16 Studio UI (`mountHistoryStudio`), `SCENE_REGISTRY`, `getUniqueRegisteredScenes`, `getSwitcherScenes`, `parseStudioUrlParams`, `ASSET_CATALOG_ITEMS` (`17` items), `renderAssetPreviewSvg`, Shorts Safe-Zone toggle (`#chk-safe-zone`), `#map-relief` toggle (`#chk-map-relief`), Timeline Scrubber, Live Node Telemetry, 1080p/720p Vertical + Landscape MP4 Export (`document.body.dataset.exportState`), and interactive **World Atlas Explorer** (`#tab-atlas`).
 
 ### `scripts/`, `vendor/`, `public/`, `exports/`, `docs/`, `tests/`
-- `scripts/studio-cli.mjs` — Zero-dependency CLI (`typecheck`, `test`, `build`, `dev` on port `5176` with `POST /__studio/save-export` & `POST /__studio/generate-speech`, `export` headless MP4).
+- `scripts/studio-cli.mjs` — Zero-dependency CLI (`typecheck`, `test`, `build`, `dev` on port `5176` with `POST /__studio/save-export` & `POST /__studio/generate-speech`, `export` headless MP4, `upload` one-shot Shorts exporter + uploader, `youtube` OAuth/inspect/upload router).
+- `scripts/youtube_upload.mjs` — Standalone zero-dependency YouTube Data API v3 chunked resumable uploader (`check-auth`, `set-client`, `login` loopback + PKCE `S256`, `logout`, `inspect` pure-JS ISO BMFF MP4 validator, `upload`), storing credentials/tokens privately in `~/.gemini/config/animated_history_studio/youtube-auth.json` (mirrored to `skills/history-youtube-upload/scripts/youtube_upload.mjs`).
 - `scripts/ts-loader-hooks.mjs` — On-the-fly `.ts` loader hooks for `agy-node`.
 - `scripts/vcs.mjs` — Unified native `git` / `vendor/isomorphic-git` CLI (`check`, `init`, `status`, `add`, `commit`, `log`).
 - `scripts/generate_audio.mjs` — Zero-dependency Gemini TTS + WAV SFX CLI (`tts`, `dialogue`, `voice-design`, `voices`, `set-key`, `check-key`, `sfx`, `tone`, `info`).
@@ -63,6 +64,7 @@ The **Animated History Studio Engine** is a 100% standalone, declarative 2D vect
 - **Tests**: `agy-node scripts/studio-cli.mjs test`
 - **Build**: `agy-node scripts/studio-cli.mjs build`
 - **Headless MP4 Export**: `agy-node scripts/studio-cli.mjs export --scene zimmermann-telegram --resolution 1080p`
+- **YouTube Shorts Upload**: `agy-node scripts/studio-cli.mjs youtube check-auth` / `login` / `inspect <mp4>` and `agy-node scripts/studio-cli.mjs upload --scene zimmermann-telegram --resolution 1080p --privacy private` (see `skills/history-youtube-upload/SKILL.md`)
 - **Dev Server**: `agy-node scripts/studio-cli.mjs dev` → `http://localhost:5176`
   - `POST /__studio/save-export?filename=<name>.mp4` → writes to `exports/`
   - `POST /__studio/generate-speech` → runs `scripts/generate_audio.mjs` into `public/audio/`

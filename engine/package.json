@@ -10,6 +10,7 @@
     "typecheck": "node scripts/studio-cli.mjs typecheck",
     "test": "node scripts/studio-cli.mjs test",
     "export": "node scripts/studio-cli.mjs export",
+    "upload": "node scripts/youtube_upload.mjs",
     "vcs": "node scripts/vcs.mjs"
   }
 }
