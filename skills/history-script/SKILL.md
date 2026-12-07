@@ -7,6 +7,9 @@ description: "Create a complete, fast-paced vertical 9:16 historical Short scrip
 
 Load this skill **first** whenever the user gives a high-level, brief, or open-ended historical prompt (e.g., *"Make a 30-second Short on how the Zimmermann Telegram dragged the US into WWI"*, *"Explain the 1944 Warsaw Airlift in 25 seconds"*, *"Tell the story of the Battle of Midway"*).
 
+> [!TIP]
+> If the user wants **topic ideas** or gives a very broad prompt without a chosen event (e.g., *"Give me a funny history Short idea"*), run **`skills/history-topic-researcher/SKILL.md`** (`history-topic-researcher` subagent) first to pick an under-covered, non-controversial, fact-checked historical story before scripting.
+
 If the user has **already** provided a detailed beat-by-beat script with verbatim narration/dialogue, map coordinates, date stamps, voices, and pacing, skip this skill (or use only the missing sections to fill gaps).
 
 The goal of this skill is to produce a crisp **Production Script Blueprint** that hooks viewers in the first `2 seconds`, anchors every event in accurate geography and dates, **and** locks down every map region, asset, voice, subtitle beat, and target filename so downstream **map, asset, scene-code, SFX/BGM, and voiceover subagents can execute side-by-side in parallel**.
@@ -27,12 +30,15 @@ Shorts viewers scroll away in under `2 seconds`. Never open with a slow fade-in,
 | **Beat 5 — Payoff / Takeaway** | `~15%` | Crisp final historical outcome or lingering fact in the last `2–4s` — end cleanly on a punchy beat with zero dead air. |
 
 ### Historical Storytelling Principles
-- **Accuracy First**: Verify key dates, faction alignments, city locations, and troop/casualty figures before writing. Do not invent fake dates or misplace cities.
+- **Accuracy & Epistemic Honesty First**: Verify key dates, faction alignments, city locations, quotes, and troop/casualty figures with `search_web` before writing. Do not invent fake dates or misplace cities. If a detail has weak historical backing, say so plainly (*"This detail does not have strong historical evidence..."*), and if scholars disagree, note it neutrally (*"Historians hold multiple viewpoints on this..."*).
+- **Introduce Lesser-Known Historical Figures**: Whenever mentioning a historical figure who is not universally famous, immediately explain **who they are** (role, nationality, or relevance in 2–6 punchy words on first mention, e.g., *"German foreign secretary Arthur Zimmermann"*, *"Polish commander Tadeusz Komorowski"*) so viewers never have to guess.
+- **Visual Faction Cohesion for Group Comparisons**: Whenever comparing or pitting two or more groups/factions (e.g., Romans vs. Greeks, Sparta vs. Athens, Union vs. Confederacy), define a **Faction Visual Identity** in the Production Script Blueprint so every unit/character in Group A shares unmistakable unifying traits (uniform/armor color, helmet/headgear silhouette, flag/emblem, shield/prop style) that clearly contrast with Group B at a glance.
+- **Stylized Censored Action Beats (YouTube Shorts Safe)**: When a beat includes slapstick battle impacts, cannonballs, duels, or historical mishaps, write crisp comedic action while keeping violence stylized and YouTube-safe using **`censor_patch`** props (`'blur_splat'`, `'mosaic_grid'`, `'censored_bar'`) and **`censoredImpact`** on `CharacterNode`/`NodeKeyframe` (`'head_blur'`, `'torso_blur'`, `'mosaic_head'`), rendered with `#censor-blur`. Never depict graphic gore.
 - **Mandatory Action Blocking & Quick-Cut Rule (`1.5s–3.5s` Visual Cadence)**: **Never** leave a lone character standing still talking for `> 3–4s`. Script continuous physical blocking—characters sprinting into an office with urgent news (`armPose: 'running_pump'` / `'holding_paper'`), whip-turns across `facingAngle` (`'side_right'` → `'three_quarter_right'` → `'front'`), expressive curved gestures (`'pointing_up'`, `'frantic_wave'`, `'head_scratch'`), and crisp `1.5s–3.5s` camera punch-ins or angle cuts—to maximize vertical Shorts retention.
 - **Mandatory Comedic / OverSimplified Humor Beats**: Every Short **MUST** include `1–2` punchy comedic beats (such as a sudden `hold: true` reaction close-up where a character reacts to an absurd historical blunder with `deadpan_squint`, `squint_suspicious`, `panic`, `skeptical`, or `facepalm_groan` + `headTilt` + `head_scratch` / `shrug` / `facepalm`).
 - **Visual Variety Every `1.5–3.5` Seconds**: Alternate rapidly between **Map Beats** (faction colors, arrows, animated planes/ships, city markers), **Interior Action/Dialogue Beats** (War Room, Diplomatic Hall, Barracks with moving/gesturing hero-scale figures), **Comedic Reaction Close-Ups**, and **Infographic Scale Beats** (`infographic_backdrop` + `crowd_formation` + `stat_counter` + tilted `stamp_banner`).
-- **Punchy Spoken Narration (`130–165` WPM)**: Write short, active, conversational sentences (`1–2` clauses per breath, zero academic filler). Let the narrator drive momentum while historical figures deliver crisp 1-sentence punchlines.
-- **Kinetic Yellow Subtitles (`1–3` Words Per Beat)**: Every narration/dialogue line must be paired with `SubtitleCue[]` (`1–3` uppercase words per flash, `#FFD426` bold italic with thick black outline) timed to the vocal cadence, kept clear of the bottom `150px` Shorts UI safe-zone.
+- **Punchy Spoken Narration (`130–165` WPM) — Zero Filler Words & Ultra-Tight Pacing**: Write short, active, conversational sentences (`1–2` clauses per breath, zero academic filler). **NEVER** write disfluencies or filler stalling words (`"uh"`, `"um"`, `"umm"`, `"uhh"`, `"er"`, `"hmm"`) into scripts or TTS transcripts. Keep pauses between words and lines minimal for maximum Shorts retention — steer `--style` with *"crisp, tight, energetic zero-hesitation pacing with minimal pauses between words"*, avoid `<short pause>` tags unless a split-second comedic beat truly needs one, tighten gaps between voice clips to `~0.05–0.15s`, and keep act-cut buffers snappy (`~0.10–0.25s`). Let the narrator drive momentum while historical figures deliver crisp 1-sentence punchlines.
+- **100% Verbatim Word-Synced Kinetic Yellow Subtitles (`1–3` Words Per Beat)**: Every narration/dialogue line must be paired with `SubtitleCue[]` (`1–3` uppercase words per flash, `#FFD426` bold italic with thick black outline) that **100% match the exact verbatim spoken words in order** (excluding non-verbal vocal tags like `<gasp>` / `<short pause>`). **NEVER** paraphrase, summarize into topic keywords, skip spoken words, invent unvoiced words, or show subtitles during silent gaps; time every chunk strictly inside `[clip.startTime, clip.startTime + actualWavDuration]` (weighted by word/syllable length and punctuation/`<short pause>` beats), clear of the bottom `150px` Shorts UI safe-zone.
 - **Top-Right Date/Era Stamps (`dateLabel`)**: Whenever the timeline jumps to a new date or era, set `dateLabel` (e.g., `'MARCH 1916 - FEB 1917'`, `'APRIL 6, 1917'`, `'AUGUST 1944'`) inside the top-right safe-zone (`x <= 450`, `y >= 110`).
 
 ---
@@ -62,9 +68,9 @@ For **every** speaking role, define:
 - **Inline Expressive Tags**: Gemini 3.8 tags (`<gasp>`, `<sigh>`, `<laugh>`, `<short pause>`) placed naturally inside `--text`, keeping stage directions strictly inside `--style`.
 
 ### Script-Level Dialogue & Mouth-Sync Rules
-- **Sequential Turns by Default**: Schedule consecutive lines cleanly (`0.15–0.4s` gap). Never overlap speakers unless explicitly marked **`[INTENTIONAL OVERLAP]`**.
-- **Finish Every Line Before Cuts**: Size each beat so every spoken line completes cleanly (`+0.25–0.5s` beat before cutting) unless explicitly marked **`[INTENTIONAL CUT-OFF]`**.
-- **8 FPS On-Screen Mouth Animation & Kinetic Subtitles Only (No Speech Bubbles)**: **Do NOT place speech or thought text bubbles above characters.** Display all spoken narration and character dialogue exclusively via the bottom-center bold italic yellow (`#FFD426`) kinetic `subtitles[]` layer (`1–3` uppercase words per beat, synced to voiceover timestamps), while tagging every on-screen speaker so animators drive `isSpeaking: true` + `mouthFrameIndex` (`8 FPS`) during their exact spoken WAV window.
+- **Ultra-Tight Sequential Turns (`~0.05–0.15s` Gaps)**: Schedule consecutive voice lines back-to-back with tight `~0.05–0.15s` Shorts gaps for maximum retention (never slow `0.25–0.6s` dead-air pauses). Never overlap speakers unless explicitly marked **`[INTENTIONAL OVERLAP]`**.
+- **Snappy Line Completion Before Cuts (`~0.10–0.25s` Buffer)**: Size each beat so every spoken line finishes cleanly (`+0.10–0.25s` snappy buffer before cutting, zero cut-offs or audio bleed) unless explicitly marked **`[INTENTIONAL CUT-OFF]`**.
+- **8 FPS On-Screen Mouth Animation & 100% Verbatim Kinetic Subtitles (No Speech Bubbles)**: **Do NOT place speech or thought text bubbles above characters.** Display all spoken narration and character dialogue exclusively via the bottom-center bold italic yellow (`#FFD426`) kinetic `subtitles[]` layer (`1–3` uppercase words per beat, covering **100% of the exact verbatim spoken words in order** — never paraphrased or shown in silent gaps — timed strictly within `[clip.startTime, clip.startTime + actualWavDuration]`), while tagging every on-screen speaker so animators drive `isSpeaking: true` + `mouthFrameIndex` (`8 FPS`) during their exact spoken WAV window.
 
 ---
 
@@ -89,10 +95,12 @@ Inspect `<workspace>/docs/AUDIO_CATALOG.md` (or `skills/history-audio/references
 - **Format & Duration**: `9:16 Vertical (540×960)` · `~<N>s` (`30 FPS`)
 - **Date/Era Progression**: e.g. `MARCH 1916 - FEB 1917` → `JAN 1917` → `APRIL 6, 1917`
 
-## Map Geography Plan
+## Map Geography & Faction Visual Identity Plan
 | Beat | Map Bounds / `fitCountries` | `countryColors` / `customRegions` | `cityMarkers` & `regionLabels` | `arrows` / `unitOverlays` |
 | :--- | :--- | :--- | :--- | :--- |
 | Beat 1 | `fitCountries(['USA', 'MEX'])` | `USA: '#F2A6B8'`, `MEX: '#F5D56B'` | `COLUMBUS, N.M.` | Magenta arrow + 3 US soldiers |
+
+*(Whenever 2+ factions/groups appear or are compared, specify each faction's shared visual identity — uniform/armor color, helmet/headgear style, flag/emblem, shield/prop style — so Group A and Group B are unmistakable at a glance.)*
 
 ## Cast, Backdrops, Props & Voice Direction
 | Role / Node ID | Asset (`kind` / New File) | Voice (`--character` / `--voice`) | How They Should Sound (`--style`) | Notes (Scale / Helmet / Mouth) |
@@ -108,8 +116,8 @@ Inspect `<workspace>/docs/AUDIO_CATALOG.md` (or `skills/history-audio/references
 ### Beat 1 (`<beat-id>`, `0.0s–7.5s`) — <Location> · Date Stamp: `<DATE>`
 - **Visual & Camera**: Map zoom or backdrop (`war_room_office`), props (`stamp_banner`, `stat_counter`), `hold: true` cut at end.
 - **Narration / Dialogue** *(sequential; exact timestamps finalized after WAV generation)*:
-  1. **Narrator** → `/audio/<scene>_beat1.wav`: `"..."`
-- **Kinetic Subtitles** *(1–3 uppercase yellow words per beat)*: `["PULLED", "OUT OF", "MEXICO"]`
+  1. **Narrator** → `/audio/<scene>_beat1.wav`: `"US troops pulled out of Mexico..."`
+- **Kinetic Subtitles (100% Verbatim Only)** *(consecutive `1–3` uppercase word chunks matching every spoken word above, zero paraphrasing, zero silent-gap subtitles)*: `["US TROOPS", "PULLED OUT", "OF MEXICO"]`
 - **SFX**: `whoosh` at `0.1s`, `stamp_slam` at `5.2s`.
 ```
 

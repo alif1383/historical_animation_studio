@@ -11,6 +11,7 @@ import type { ArmPose, CharacterExpression, FacingAngle } from '../../engine/sch
 import type { CharacterRenderOptions } from './types';
 import {
   getFacingMetrics,
+  renderCensoredImpactOverlay,
   renderOverSimplifiedHead,
   renderOverSimplifiedTorso,
   renderStickArms,
@@ -210,30 +211,54 @@ function renderSingleSoldier(
   const backArms = renderStickArms({ ...armOpts, layer: 'back' });
   const frontArms = renderStickArms({ ...armOpts, layer: 'front' });
 
-  // Circular peach gradient head + historical helmet + headTilt
-  const head = renderOverSimplifiedHead({
-    cx: 0,
-    cy: -84,
-    radius: 21,
-    expression,
-    facingAngle,
-    headTilt,
-    isSpeaking: isSpeaking && indexOffset === 0,
-    mouthFrameIndex,
-    frameIndex: frameIndex + indexOffset * 7,
-    fps,
-    hairStyle,
-    hairColor,
-    glasses,
-    mustache,
-    helmetStyle,
-    flagCode,
-    helmetColor: uniformColor,
-  });
+  const activeCensor =
+    indexOffset === 0 ? options.censoredImpact ?? 'none' : 'none';
+  const isHeadCensored =
+    activeCensor === 'head_blur' || activeCensor === 'mosaic_head';
+
+  // Circular peach gradient head + historical helmet + headTilt (or censored blast silhouette)
+  const headOrCensor = isHeadCensored
+    ? renderCensoredImpactOverlay(activeCensor, {
+        cx: 0,
+        headCy: -84,
+        torsoCy: -42,
+        helmetStyle,
+        uniformColor,
+        flagCode,
+        facingAngle,
+      })
+    : renderOverSimplifiedHead({
+        cx: 0,
+        cy: -84,
+        radius: 21,
+        expression,
+        facingAngle,
+        headTilt,
+        isSpeaking: isSpeaking && indexOffset === 0,
+        mouthFrameIndex,
+        frameIndex: frameIndex + indexOffset * 7,
+        fps,
+        hairStyle,
+        hairColor,
+        glasses,
+        mustache,
+        helmetStyle,
+        flagCode,
+        helmetColor: uniformColor,
+      });
+
+  const torsoCensor =
+    activeCensor === 'torso_blur'
+      ? renderCensoredImpactOverlay('torso_blur', {
+          cx: 0,
+          headCy: -84,
+          torsoCy: -42,
+        })
+      : '';
 
   const layerOrder = holdRifleFront
-    ? [shadow, legs, torso, rifle, backArms, head, frontArms]
-    : [shadow, legs, rifle, torso, backArms, head, frontArms];
+    ? [shadow, legs, torso, torsoCensor, rifle, backArms, headOrCensor, frontArms]
+    : [shadow, legs, rifle, torso, torsoCensor, backArms, headOrCensor, frontArms];
 
   return svgEl(
     'g',

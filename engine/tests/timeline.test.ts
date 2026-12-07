@@ -161,4 +161,38 @@ describe('Timeline & Smooth 30 FPS / 8 FPS Mouth Clock', () => {
       wBeat3.nodes['map-europe-airlift'].arrowProgressById?.['airlift-britain']
     ).toBeGreaterThan(0.7);
   });
+
+  it('forward-merges censoredImpact across character timeline keyframes', () => {
+    const mockScene = {
+      ...ZIMMERMANN_TELEGRAM_SCENE,
+      id: 'censor-timeline-test',
+      durationSec: 6,
+      nodes: [
+        {
+          id: 'hero',
+          type: 'character' as const,
+          kind: 'soldier' as const,
+          state: 'idle' as const,
+          censoredImpact: 'none' as const,
+          zIndex: 5,
+          x: 270,
+          y: 700,
+        },
+      ],
+      timeline: [
+        {
+          nodeId: 'hero',
+          keyframes: [
+            { time: 0, censoredImpact: 'none' as const, hold: true },
+            { time: 2, censoredImpact: 'head_blur' as const, hold: true },
+            { time: 4, censoredImpact: 'torso_blur' as const, hold: true },
+          ],
+        },
+      ],
+    };
+
+    expect(evaluateSceneAtTime(mockScene, 1.0).nodes['hero'].censoredImpact).toBe('none');
+    expect(evaluateSceneAtTime(mockScene, 2.5).nodes['hero'].censoredImpact).toBe('head_blur');
+    expect(evaluateSceneAtTime(mockScene, 4.5).nodes['hero'].censoredImpact).toBe('torso_blur');
+  });
 });

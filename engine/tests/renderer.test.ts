@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { renderCharacter } from '../src/assets';
+import { renderCharacter, renderProp } from '../src/assets';
 import { renderEngineDefs } from '../src/engine/filters';
 import { evaluateAndRenderScene, renderSceneToSvg } from '../src/engine/renderer';
-import type { ArmPose, CharacterExpression, FacingAngle } from '../src/engine/schema';
+import type {
+  ArmPose,
+  CensorPatchVariant,
+  CensoredImpactKind,
+  CharacterExpression,
+  FacingAngle,
+} from '../src/engine/schema';
 import { WARSAW_AIRLIFT_1944_SCENE, ZIMMERMANN_TELEGRAM_SCENE } from '../src/scenes';
 import { TOKENS } from '../src/theme/tokens';
 
@@ -20,6 +26,9 @@ describe('Crisp Vector 9:16 Renderer & Showcase Scenes', () => {
     expect(defs).toContain('elevation="48"');
     expect(defs).toContain('id="drop-shadow"');
     expect(defs).toContain('id="sticker-shadow"');
+    expect(defs).toContain('id="censor-blur"');
+    expect(defs).toContain('feGaussianBlur');
+    expect(defs).toContain('stdDeviation="6.5"');
     expect(defs.toLowerCase()).not.toContain('crayon');
     expect(defs.toLowerCase()).not.toContain('paper');
     expect(defs.toLowerCase()).not.toContain('book-frame');
@@ -190,5 +199,45 @@ describe('Crisp Vector 9:16 Renderer & Showcase Scenes', () => {
     const svgB = renderSceneToSvg(ZIMMERMANN_TELEGRAM_SCENE, 14.35);
     expect(svgA).toContain('data-mouth-frame="113"');
     expect(svgB).toContain('data-mouth-frame="114"');
+  });
+
+  it('renders all 3 censor_patch prop variants and all 3 character censoredImpact modes', () => {
+    const variants: CensorPatchVariant[] = ['blur_splat', 'mosaic_grid', 'censored_bar'];
+    for (const variant of variants) {
+      const propSvg = renderProp({
+        kind: 'censor_patch',
+        variant,
+        text: variant === 'censored_bar' ? 'OOF!' : undefined,
+      });
+      expect(propSvg).toContain('data-prop="censor_patch"');
+      expect(propSvg).toContain(`data-variant="${variant}"`);
+    }
+    expect(renderProp({ kind: 'censor_patch', variant: 'blur_splat' })).toContain('url(#censor-blur)');
+    expect(renderProp({ kind: 'censor_patch', variant: 'censored_bar', text: 'BOOM!' })).toContain('BOOM!');
+
+    const modes: Array<Exclude<CensoredImpactKind, 'none'>> = [
+      'head_blur',
+      'torso_blur',
+      'mosaic_head',
+    ];
+    for (const mode of modes) {
+      const charSvg = renderCharacter({
+        kind: 'soldier',
+        state: 'idle',
+        expression: 'shocked',
+        helmetStyle: 'brodie',
+        flagCode: 'GBR',
+        squadCount: 1,
+        censoredImpact: mode,
+      });
+      expect(charSvg).toContain('data-part="censored-impact"');
+      expect(charSvg).toContain(`data-censored-kind="${mode}"`);
+      if (mode === 'head_blur' || mode === 'mosaic_head') {
+        expect(charSvg).toContain('data-part="flying-headgear"');
+      } else {
+        expect(charSvg).toContain('data-part="head"');
+        expect(charSvg).toContain('url(#censor-blur)');
+      }
+    }
   });
 });

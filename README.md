@@ -33,7 +33,7 @@ git clone https://github.com/alif1383/animated_history_studio.git ~/.gemini/conf
 
 ## Optional Voiceover & Narration Setup (Gemini TTS API Key)
 
-You can generate complete animated history Shorts using **speech/thought bubbles, kinetic yellow subtitles, music, and procedural SFX with no API key at all**.
+You can generate complete animated history Shorts using **kinetic yellow subtitles, dynamic music, and procedural SFX with no API key at all**.
 
 If you also want **studio-grade historical narration, character voiceovers, or multi-speaker dialogue**, configure a Google AI Studio API key:
 
@@ -62,7 +62,19 @@ agy-node scripts/studio-cli.mjs test
 agy-node scripts/studio-cli.mjs build
 agy-node scripts/studio-cli.mjs dev --port 5176
 agy-node scripts/studio-cli.mjs export --scene zimmermann-telegram --resolution 1080p
+agy-node scripts/studio-cli.mjs youtube check-auth
+agy-node scripts/studio-cli.mjs upload --scene zimmermann-telegram --resolution 1080p --privacy private
 ```
+
+### Optional YouTube Shorts Upload Setup
+Upload exported 9:16 `.mp4` Shorts directly via the zero-dependency YouTube Data API v3 CLI (`scripts/youtube_upload.mjs`, see [`skills/history-youtube-upload/SKILL.md`](skills/history-youtube-upload/SKILL.md)):
+1. Enable **YouTube Data API v3** in Google Cloud Console and create a **Desktop app** OAuth Client ID (`client_secret_*.json`).
+2. Save & authenticate outside the repo (`~/.gemini/config/animated_history_studio/youtube-auth.json`):
+   ```bash
+   agy-node scripts/studio-cli.mjs youtube set-client "<path_to_client_secret.json>"
+   agy-node scripts/studio-cli.mjs youtube login
+   agy-node scripts/studio-cli.mjs upload --scene zimmermann-telegram --resolution 1080p --privacy private
+   ```
 
 ### Export Presets
 - `1080p` — `1080x1920` (9:16 Vertical Shorts Full HD, default)
@@ -74,9 +86,11 @@ agy-node scripts/studio-cli.mjs export --scene zimmermann-telegram --resolution 
 
 ## Plugin Contents
 
+- `agents/` — `history-video-director` (main orchestrator) and `history-topic-researcher` (pre-script obscure/funny historical idea discovery & `search_web` fact-vetting subagent).
+- `skills/` — Modular playbooks: `history-topic-researcher`, `history-script`, `history-map`, `history-animation`, `history-asset-builder`, `history-voiceover`, `history-audio`, `history-studio-export`, and `history-youtube-upload`.
 - `engine/src/map/` — Bundled Natural Earth 50m world countries (`>= 177`), 1,200+ world cities + historical battlefields/capitals supplement, Web Mercator projection (`MAP_WORLD_SIZE = 4096`), `#map-relief` shaded topography, custom historical border polygons, and animated arrows/travelers.
-- `engine/src/assets/` — 30+ SVG mini-flags, rectangular-torso OverSimplified-style `soldier`, `officer`, `leader`, and `crowd_formation` rigs with 8 FPS mouth cadence, crisp vector backdrops (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`), and props (`bomber_plane`, `battleship`, `explosion_burst`, `wax_envelope`, `stamp_banner`, `stat_counter`).
-- `engine/src/engine/` — Centralized `TOKENS` (`540x960` logical 9:16 stage + Shorts safe-zone insets), 30 FPS smooth easing + `hold: true` comic cuts, SVG renderer with Date/Era stamps & kinetic yellow subtitles, and WebCodecs MP4 exporter.
+- `engine/src/assets/` — 41 SVG mini-flags, rectangular-torso OverSimplified-style `soldier`, `officer`, `leader`, and `crowd_formation` rigs with 5 facing angles, 14 arm poses, 14 expressions, optional YouTube-safe `censoredImpact`, and 8 FPS mouth cadence, crisp vector backdrops (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`), and props (`bomber_plane`, `battleship`, `explosion_burst`, `wax_envelope`, `stamp_banner`, `stat_counter`, `censor_patch`).
+- `engine/src/engine/` — Centralized `TOKENS` (`540x960` logical 9:16 stage + Shorts safe-zone insets), `#map-relief` / `#drop-shadow` / `#sticker-shadow` / `#censor-blur` SVG filters, 30 FPS smooth easing + `hold: true` comic cuts, SVG renderer with Date/Era stamps & kinetic yellow subtitles, and WebCodecs MP4 exporter.
 - `engine/src/audio/` — 12 procedural historical SFX modules, `HistorySoundEngine`, and 30 Gemini voices with 30+ historical voice presets.
 - `engine/src/ui/app.ts` — Dark-slate 9:16 Studio UI with Shorts Safe-Zone toggle, Scene Switcher, Timeline Scrubber, Live Node Telemetry, Asset Catalog, 1080p/720p MP4 Export, and interactive **World Atlas Explorer**.
 

@@ -72,10 +72,11 @@ agy-node "<plugin-root>/skills/history-voiceover/scripts/generate_audio.mjs" voi
 
 ### Single-Speaker (`tts`)
 ```bash
-# Fast YouTube Shorts narrator preset (Fenrir)
+# Fast YouTube Shorts narrator preset (Fenrir) — tight zero-hesitation pacing
 agy-node "<plugin-root>/skills/history-voiceover/scripts/generate_audio.mjs" tts \
-  "In March 1916, <short pause> US troops chased Pancho Villa deep into Mexico." \
+  "In March 1916, US troops chased Pancho Villa deep into Mexico." \
   --character shorts_narrator \
+  --style "Crisp, tight, energetic zero-hesitation pacing with minimal pauses between words" \
   --name zimmermann_beat1 \
   --output "<workspace>/public/audio/zimmermann_beat1.wav"
 
@@ -83,13 +84,16 @@ agy-node "<plugin-root>/skills/history-voiceover/scripts/generate_audio.mjs" tts
 agy-node "<plugin-root>/skills/history-voiceover/scripts/generate_audio.mjs" tts \
   "<gasp> Sir, we just intercepted a coded German telegram to Mexico!" \
   --character british_officer \
-  --style "Crisp, urgent British RP Room 40 intelligence officer" \
+  --style "Crisp, urgent British RP Room 40 intelligence officer, minimal pauses between words" \
   --name zimmermann_officer \
   --output "<workspace>/public/audio/zimmermann_officer.wav"
 ```
 
 - **Models (`--model`)**: `gemini-3.8-flash-tts` *(default)*, `gemini-3.8-flash-lite-tts` *(fast batch)*, `gemini-2.5-flash-preview-tts` *(legacy)*.
-- **Inline Vocal Tags (Gemini 3.8)**: `<gasp>`, `<sigh>`, `<laugh>`, `<yawn>`, `<short pause>`. Keep acting/accent instructions strictly inside `--style "..."` so they are never read aloud.
+- **Zero Filler Words & Ultra-Tight Minimal-Pause Pacing**:
+  - **Zero disfluencies**: **NEVER** write `"uh"`, `"um"`, `"umm"`, `"uhh"`, `"er"`, `"hmm"`, or filler stalling words into scripts or `--text` transcripts.
+  - **Minimal pauses for maximum retention**: Always steer `--style` explicitly with *"crisp, tight, energetic zero-hesitation pacing with minimal pauses between words"* (or append *"minimal pauses between words"* to character `--style` prompts).
+  - **Inline Vocal Tags (Gemini 3.8)**: `<gasp>`, `<sigh>`, `<laugh>`, `<yawn>`, `<short pause>`. **Avoid `<short pause>` tags** unless a split-second comedic beat truly requires one, and keep all acting/accent instructions strictly inside `--style "..."` so they are never read aloud.
 
 ### Multi-Speaker Dialogue (`dialogue`)
 ```bash
@@ -123,13 +127,40 @@ agy-node "<plugin-root>/skills/history-voiceover/scripts/generate_audio.mjs" inf
 
 ## Step 6: Mandatory Voiceover Timing, 8 FPS Mouth Sync & Cutoff Hygiene
 
-1. **Complete Every Voice Before Beat/Scene Cuts**:
-   - Size each act/beat (`endTime >= clip.startTime + actualWavDuration + 0.25..0.5s`) so narration finishes cleanly before a `hold: true` comic cut—unless explicitly scripted as **`[INTENTIONAL CUT-OFF]`**.
+1. **Complete Every Voice Before Beat/Scene Cuts (Snappy `~0.10–0.25s` Buffer)**:
+   - Size each act/beat (`endTime >= clip.startTime + actualWavDuration + 0.10..0.25s`) so narration finishes cleanly with zero cut-off or dead air before a `hold: true` comic cut—unless explicitly scripted as **`[INTENTIONAL CUT-OFF]`**.
 2. **Zero Audio Bleed Across Character or Scene Changes**:
    - Whenever the speaking character leaves or the scene cuts to a new location, cap `AudioClipCue.duration <= transitionTime - startTime` and set `isSpeaking: false`.
    - **No Overhead Speech/Thought Bubbles**: **Do NOT place speech or thought text bubbles above characters** (`speechText` / `speechStyle`). Display all spoken narration and character dialogue exclusively via the bottom-center bold italic yellow (`#FFD426`) kinetic `subtitles[]` layer (`1–3` uppercase words per beat, synced to the voiceover WAV timestamps).
 3. **Stepped 8 FPS Speaking Mouth Animation**:
    - Set `isSpeaking: true` (and `state: 'talking'` when appropriate) across the exact `[startTime, startTime + duration]` window of any on-screen speaking character (`officer` / `soldier` / `leader`) so `mouthFrameIndex` (`8 FPS`) animates their mouth cleanly, returning to `isSpeaking: false` when silent.
-4. **Never Overlap Speakers Unintentionally**:
-   - Schedule consecutive voice clips sequentially with a crisp Shorts gap (`0.15–0.4s`), unless explicitly marked **`[INTENTIONAL OVERLAP]`**.
-   - Generating one `.wav` per line makes per-character 8 FPS mouth sync and kinetic yellow `SubtitleCue[]` alignment exact and easy to verify.
+4. **Never Overlap Speakers Unintentionally (`~0.05–0.15s` Ultra-Tight Gaps)**:
+   - Schedule consecutive voice clips sequentially with an ultra-tight Shorts gap (`~0.05–0.15s`, replacing slow `0.25–0.6s` gaps), unless explicitly marked **`[INTENTIONAL OVERLAP]`**.
+   - Generating one `.wav` per line makes per-character 8 FPS mouth sync and exact `SubtitleCue[]` alignment straightforward and verifiable.
+
+---
+
+## Step 7: 100% Verbatim Word-Synced Subtitles (`SubtitleCue[]`)
+
+Every bottom-center bold italic yellow (`#FFD426`) `SubtitleCue` in `scene.subtitles[]` **MUST 100% match the exact verbatim words being spoken in the audio at that exact moment**:
+
+1. **Strip Non-Verbal Vocal Tags Only**: Remove inline Gemini vocal direction tags (`<gasp>`, `<sigh>`, `<laugh>`, `<yawn>`, `<short pause>`) before splitting into subtitle text, while preserving every spoken word verbatim.
+2. **Consecutive `1–3` Uppercase Word Chunks Covering 100% of Spoken Words**:
+   - Split the exact spoken transcript in order into consecutive `1–3` uppercase word chunks (e.g., `"In March 1916, <short pause> US troops chased Pancho Villa"` → `"IN MARCH"`, `"1916,"`, `"US TROOPS"`, `"CHASED PANCHO VILLA"`).
+   - **NEVER** paraphrase, summarize into topic labels/keywords (e.g., never turn a full sentence into `"MEXICO BORDER"`), skip spoken words, or invent unvoiced words.
+3. **Strict Timing Within `[clip.startTime, clip.startTime + actualWavDuration]`**:
+   - Allocate each chunk's `[startTime, endTime]` strictly inside its parent WAV's measured `[clip.startTime, clip.startTime + actualWavDuration]` window (`firstChunk.startTime >= clip.startTime`, `lastChunk.endTime <= clip.startTime + actualWavDuration`).
+   - Weight each chunk's duration proportionally by word/syllable length plus brief pause budgets on punctuation (`,`, `.`, `!`, `?`, `—`) and `<short pause>` tags.
+4. **Silent Gaps Stay Subtitle-Free**:
+   - **NEVER** display subtitles during unvoiced gaps between clips, intro hooks before speech starts, or silent outro frames.
+
+---
+
+## Step 8: Voiceover Subagent Return Contract & Sync Verification
+
+When returning results from a voiceover task or wiring `src/scenes/<sceneName>.ts`:
+1. Return for every generated file: `filePath` (`/audio/<name>.wav`), `clip.startTime`, exact measured `actualWavDuration` (`generate_audio.mjs info`), exact spoken transcript, and the verbatim `SubtitleCue[]` array timed strictly inside `[clip.startTime, clip.startTime + actualWavDuration]`.
+2. **Verify Before Finishing**:
+   - Concatenating all `SubtitleCue.text` values for a clip reproduces **100% of the spoken words** in exact order (modulo case/punctuation, excluding `<gasp>`/`<short pause>` tags).
+   - Zero `SubtitleCue` windows extend outside a matching `AudioClipCue`'s `[startTime, startTime + duration]`.
+   - Zero `SubtitleCue` entries sit over silent gaps, and every on-screen speaker has `isSpeaking: true` across that exact `[startTime, startTime + duration]` window.

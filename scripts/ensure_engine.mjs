@@ -176,6 +176,16 @@ export function promoteAssetsToPlugin({
     }
   }
 
+  const srcYtUpload = path.join(srcRoot, 'scripts', 'youtube_upload.mjs');
+  const ytSkillDir = path.join(destPluginRoot, 'skills', 'history-youtube-upload');
+  if (fs.existsSync(srcYtUpload) && fs.existsSync(ytSkillDir)) {
+    const destYtScriptDir = path.join(ytSkillDir, 'scripts');
+    fs.mkdirSync(destYtScriptDir, { recursive: true });
+    const destYtScript = path.join(destYtScriptDir, 'youtube_upload.mjs');
+    fs.copyFileSync(srcYtUpload, destYtScript);
+    promotedFiles.push(destYtScript);
+  }
+
   return {
     promoted_from: srcRoot,
     promoted_to_engine: destEngineDir,

@@ -4,6 +4,7 @@ import { inkStrokeAttrs, round2, svgEl, svgTransform } from '../../engine/svgUti
 import type { CharacterRenderOptions } from './types';
 import {
   getFacingMetrics,
+  renderCensoredImpactOverlay,
   renderOverSimplifiedHead,
   renderOverSimplifiedTorso,
   renderStickArms,
@@ -152,25 +153,48 @@ export function renderHistoricalLeader(
   const backArms = renderStickArms({ ...armOpts, layer: 'back' });
   const frontArms = renderStickArms({ ...armOpts, layer: 'front' });
 
-  const head = renderOverSimplifiedHead({
-    cx: 0,
-    cy: -94,
-    radius: 22,
-    expression,
-    facingAngle,
-    headTilt,
-    isSpeaking,
-    mouthFrameIndex,
-    frameIndex,
-    fps,
-    hairStyle,
-    hairColor,
-    glasses,
-    mustache,
-    helmetStyle,
-    flagCode,
-    helmetColor: uniformColor,
-  });
+  const activeCensor = options.censoredImpact ?? 'none';
+  const isHeadCensored =
+    activeCensor === 'head_blur' || activeCensor === 'mosaic_head';
+
+  const headOrCensor = isHeadCensored
+    ? renderCensoredImpactOverlay(activeCensor, {
+        cx: 0,
+        headCy: -94,
+        torsoCy: -48,
+        helmetStyle,
+        uniformColor,
+        flagCode,
+        facingAngle,
+      })
+    : renderOverSimplifiedHead({
+        cx: 0,
+        cy: -94,
+        radius: 22,
+        expression,
+        facingAngle,
+        headTilt,
+        isSpeaking,
+        mouthFrameIndex,
+        frameIndex,
+        fps,
+        hairStyle,
+        hairColor,
+        glasses,
+        mustache,
+        helmetStyle,
+        flagCode,
+        helmetColor: uniformColor,
+      });
+
+  const torsoCensor =
+    activeCensor === 'torso_blur'
+      ? renderCensoredImpactOverlay('torso_blur', {
+          cx: 0,
+          headCy: -94,
+          torsoCy: -48,
+        })
+      : '';
 
   return svgEl(
     'g',
@@ -179,6 +203,6 @@ export function renderHistoricalLeader(
       'data-state': state,
       'data-facing': facingAngle,
     },
-    [shadow, legs, torso, backArms, head, frontArms]
+    [shadow, legs, torso, torsoCensor, backArms, headOrCensor, frontArms]
   );
 }

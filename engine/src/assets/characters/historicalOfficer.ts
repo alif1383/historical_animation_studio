@@ -4,6 +4,7 @@ import { inkStrokeAttrs, round2, svgEl, svgTransform } from '../../engine/svgUti
 import type { CharacterRenderOptions } from './types';
 import {
   getFacingMetrics,
+  renderCensoredImpactOverlay,
   renderOverSimplifiedHead,
   renderOverSimplifiedTorso,
   renderStickArms,
@@ -153,26 +154,49 @@ export function renderHistoricalOfficer(
   const backArms = renderStickArms({ ...armOpts, layer: 'back' });
   const frontArms = renderStickArms({ ...armOpts, layer: 'front' });
 
-  // Circular peach gradient head + glasses / mustache / hair / 8 FPS mouth / headTilt
-  const head = renderOverSimplifiedHead({
-    cx: 0,
-    cy: -91,
-    radius: 22,
-    expression,
-    facingAngle,
-    headTilt,
-    isSpeaking,
-    mouthFrameIndex,
-    frameIndex,
-    fps,
-    hairStyle,
-    hairColor,
-    glasses,
-    mustache,
-    helmetStyle,
-    flagCode,
-    helmetColor: uniformColor,
-  });
+  const activeCensor = options.censoredImpact ?? 'none';
+  const isHeadCensored =
+    activeCensor === 'head_blur' || activeCensor === 'mosaic_head';
+
+  // Circular peach gradient head + glasses / mustache / hair / 8 FPS mouth / headTilt (or censored blast)
+  const headOrCensor = isHeadCensored
+    ? renderCensoredImpactOverlay(activeCensor, {
+        cx: 0,
+        headCy: -91,
+        torsoCy: -46,
+        helmetStyle,
+        uniformColor,
+        flagCode,
+        facingAngle,
+      })
+    : renderOverSimplifiedHead({
+        cx: 0,
+        cy: -91,
+        radius: 22,
+        expression,
+        facingAngle,
+        headTilt,
+        isSpeaking,
+        mouthFrameIndex,
+        frameIndex,
+        fps,
+        hairStyle,
+        hairColor,
+        glasses,
+        mustache,
+        helmetStyle,
+        flagCode,
+        helmetColor: uniformColor,
+      });
+
+  const torsoCensor =
+    activeCensor === 'torso_blur'
+      ? renderCensoredImpactOverlay('torso_blur', {
+          cx: 0,
+          headCy: -91,
+          torsoCy: -46,
+        })
+      : '';
 
   return svgEl(
     'g',
@@ -182,6 +206,6 @@ export function renderHistoricalOfficer(
       'data-facing': facingAngle,
       transform: runBob !== 0 ? svgTransform({ y: -runBob }) : undefined,
     },
-    [shadow, legs, torso, backArms, head, frontArms]
+    [shadow, legs, torso, torsoCensor, backArms, headOrCensor, frontArms]
   );
 }

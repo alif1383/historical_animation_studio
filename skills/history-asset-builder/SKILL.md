@@ -55,6 +55,7 @@ Before authoring a new custom asset, check whether an existing parameterized rig
 - `renderOverSimplifiedTorso(...)` — Crisp shaded rectangular torso with dark `#1C1B18` outline and multi-angle collar/button/pocket/pin perspective offsets (`facingAngle`).
 - `renderOverSimplifiedHead(...)` — Circular peach gradient head (`skinPeach` → `skinShadow`) rotating around neck pivot (`headTilt`), 5-angle facial perspective (`front`, `three_quarter_right`, `three_quarter_left`, `side_right`, `side_left`), blinking eyes (`isBlinkFrame` at 30 FPS), **14 vivid expressions** (brows, eye shapes, pupils, comic sweatdrops, mouths including `squint_suspicious`, `deadpan_squint`, `skeptical`, `panic`, `awkward_sweat`, `excited`, `facepalm_groan`), and stepped **8 FPS speaking mouth** (`resolveMouthFrameIndex` + `isSpeaking`).
 - `renderStickArms(...)` — Expressive curved quadratic/cubic Bezier arm paths supporting **14 `ArmPose` values** (`relaxed`, `relaxed_out`, `head_scratch`, `chin_think`, `hands_on_hips`, `pointing_up`, `pointing_forward`, `frantic_wave`, `holding_paper`, `holding_rifle`, `salute`, `facepalm`, `shrug`, `running_pump`) with independent `leftArmPose` / `rightArmPose` overrides.
+- `renderCensoredImpactOverlay(kind, opts?: CensoredImpactOverlayOptions)` — Applies stylized YouTube-safe `#censor-blur` impact puffs or mosaic censor tiles onto character head or torso (`'none' | 'head_blur' | 'torso_blur' | 'mosaic_head'`) across `soldier`, `officer`, and `leader`.
 - `renderSpeechBubble(opts: SpeechBubbleOptions)` & `renderAnnotation(node: Partial<AnnotationNode>)` — Legacy/optional annotation helper (note: **do NOT** place speech or thought bubbles above characters in historical Shorts; all dialogue renders via kinetic `#FFD426` `subtitles[]`).
 
 ### 2.3 Backdrops (`src/assets/backdrops/` — 540×960 Vector Stages)
@@ -66,7 +67,7 @@ Before authoring a new custom asset, check whether an existing parameterized rig
 | `'diplomatic_hall'` | `diplomaticHall.ts` | Wood-paneled treaty room with framed map, treaty table, and optional wall flag (`wallFlagCode`). |
 | `'solid'` | `backdrops/index.ts` | Clean full-stage color fill (`primaryColor`). |
 
-### 2.4 Props (`src/assets/props/` — 6 Historical Props)
+### 2.4 Props (`src/assets/props/` — 7 Historical Props)
 | `PropKind` | File | Key Options & Description |
 |---|---|---|
 | `'bomber_plane'` | `bomberPlane.ts` | Top-down twin-engine bomber (`variant: 'allied' | 'axis'`, `flagCode` roundels, orientable via `rotate`). |
@@ -75,6 +76,7 @@ Before authoring a new custom asset, check whether an existing parameterized rig
 | `'wax_envelope'` | `waxEnvelope.ts` | Cream dispatch envelope with crimson wax seal (`waxRed`). |
 | `'stamp_banner'` | `stampBanner.ts` | Supports `'red_stamp'` (tilted red outline box e.g. `'WAR!'`) and `'white_pill'` (tilted white pill with crisp dark outline/shadow e.g. `'LEFT WEEKS AGO'`). |
 | `'stat_counter'` | `statCounter.ts` | Large bold yellow (`statYellow` `#FFD426`) outlined counter (e.g., `'28,000'`, `'40,000'`) with thick black outline and drop shadow. |
+| `'censor_patch'` | `censorPatch.ts` | Stylized YouTube-safe cartoon censor overlay (`variant: 'blur_splat' | 'mosaic_grid' | 'censored_bar'`, optional `color` & `text` default `'CENSORED'`, uses `#censor-blur` + `cartoonCrimson` / `censorBar` / `censorTape` / `censorFrost`). |
 
 ---
 
@@ -95,6 +97,8 @@ When adding a new custom character, backdrop, or prop:
    - Register every `CharacterKind` in `CHARACTER_SPEECH_ANCHORS` (`src/assets/characters/index.ts`) and `getCharacterSpeechAnchor(...)` for type/schema completeness, **but do NOT place speech or thought bubbles above characters in scenes** — display all narration and character dialogue exclusively in bottom-center kinetic `#FFD426` `subtitles[]` alongside `isSpeaking` (`8 FPS` mouth sync).
 6. **Hero-Scale Proportions on `540×960`**:
    - Design characters around ground-feet origin `(0, 0)` spanning `~130–145px` local height so foreground heroes render at **`38%–48%` of stage height (`~360–460px` tall at `scale: 2.8–3.3`)**, reaching ~3/4 the height of 4-drawer filing cabinets, and foreground 3-soldier squads render at `36%–45%` height (`scale: 2.5–3.0`) spanning `75%–88%` of stage width. Keep desks waist-high and cabinets placed cleanly along side/rear walls so foreground actors stay unobstructed.
+7. **Visual Faction Cohesion for Group Comparisons**:
+   - Whenever building or styling characters, squads, or crowd formations for two+ competing groups/factions (e.g., Romans vs. Greeks, Sparta vs. Athens, Union vs. Confederacy), ensure every unit in Group A shares unmistakable unifying visual characteristics (`uniformColor` / armor palette, `helmetStyle` / headgear silhouette, `flagCode` patches/emblems, and shield/prop style) that clearly contrast with Group B at a glance.
 
 ---
 

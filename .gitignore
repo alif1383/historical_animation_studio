@@ -9,3 +9,6 @@ engine/exports/
 .DS_Store
 .env
 .env.*
+client_secret*.json
+youtube-auth*.json
+*oauth*secret*.json

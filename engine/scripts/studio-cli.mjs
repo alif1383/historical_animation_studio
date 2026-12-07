@@ -14,6 +14,8 @@
  *   agy-node scripts/studio-cli.mjs build
  *   agy-node scripts/studio-cli.mjs dev [--port 5176]
  *   agy-node scripts/studio-cli.mjs export [--scene <id>] [--resolution 1080p|720p|1080p-landscape|720p-landscape] [--footage <actId>]
+ *   agy-node scripts/studio-cli.mjs upload [--scene <id> | --file <mp4>] [--resolution 1080p|720p] [--title ...] [--privacy private|unlisted|public] [--dry-run]
+ *   agy-node scripts/studio-cli.mjs youtube <check-auth|set-client|login|logout|inspect|upload> [options]
  */
 
 import fs from 'node:fs';
@@ -97,8 +99,16 @@ async function runSuiteRecursive(suite, ancestorBeforeEach = [], ancestorAfterEa
   return { passed, failed, failures };
 }
 
+let tsLoaderRegistered = false;
+function ensureTsLoaderRegistered() {
+  if (!tsLoaderRegistered) {
+    register(pathToFileURL(path.join(__dirname, 'ts-loader-hooks.mjs')).href);
+    tsLoaderRegistered = true;
+  }
+}
+
 async function runTests(filterArg = '') {
-  register(pathToFileURL(path.join(__dirname, 'ts-loader-hooks.mjs')).href);
+  ensureTsLoaderRegistered();
   const vitestShimUrl = pathToFileURL(
     path.join(ENGINE_ROOT, 'vendor', 'vitest-shim', 'index.mjs')
   ).href;
@@ -588,7 +598,7 @@ function getArgValue(args, flag, defaultVal = '') {
   return defaultVal;
 }
 
-async function runHeadlessExport(args) {
+async function runHeadlessExportInternal(args) {
   const sceneId = getArgValue(args, '--scene', '') || 'zimmermann-telegram';
   const resolution = getArgValue(args, '--resolution', '1080p');
   const footage = getArgValue(args, '--footage', '');
@@ -603,7 +613,7 @@ async function runHeadlessExport(args) {
         '&auto_export=1&resolution=' +
         encodeURIComponent(resolution)
     );
-    return false;
+    return { ok: false, savedPath: null };
   }
 
   let resolveExport;
@@ -670,11 +680,11 @@ async function runHeadlessExport(args) {
     console.log(`[export] Export complete in ${elapsedSec}s (${mb} MB)`);
     console.log(`[export] Saved MP4: ${savedPath}`);
     console.log(`[export] Link: [${path.basename(savedPath)}](file:///${savedPath})`);
-    return true;
+    return { ok: true, savedPath };
   } catch (err) {
     clearTimeout(timer);
     console.error(`[export] Failed: ${err instanceof Error ? err.message : String(err)}`);
-    return false;
+    return { ok: false, savedPath: null };
   } finally {
     try {
       browserProc.kill();
@@ -685,6 +695,185 @@ async function runHeadlessExport(args) {
         fs.rmSync(tempProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
       } catch {}
     }, 300);
+  }
+}
+
+async function runHeadlessExport(args) {
+  const res = await runHeadlessExportInternal(args);
+  return res.ok;
+}
+
+// ---------------------------------------------------------------------------
+// 7. YouTube Shorts Upload Wrapper (`upload` & `youtube <subcommand>`)
+// ---------------------------------------------------------------------------
+function buildExpectedExportFilePath(sceneId, resolution = '1080p', footage = '') {
+  const safeScene = sceneId.replace(/[^a-zA-Z0-9_-]/g, '-');
+  const safeFootage = footage ? `-${footage.replace(/[^a-zA-Z0-9_-]/g, '-')}` : '';
+  const aspectTag = resolution.includes('landscape') ? '16x9' : '9x16';
+  return path.join(
+    ENGINE_ROOT,
+    'exports',
+    `history-${safeScene}${safeFootage}-${resolution}-${aspectTag}.mp4`
+  );
+}
+
+async function resolveSceneMetadata(sceneId) {
+  if (!sceneId) return null;
+  try {
+    ensureTsLoaderRegistered();
+    const scenesModule = await import(
+      pathToFileURL(path.join(ENGINE_ROOT, 'src', 'scenes', 'index.ts')).href
+    );
+    const scenes = Array.isArray(scenesModule.SHOWCASE_SCENES)
+      ? scenesModule.SHOWCASE_SCENES
+      : [];
+    const found = scenes.find((s) => s && s.id === sceneId);
+    if (!found) return null;
+    const descParts = [];
+    if (found.subtitle) descParts.push(String(found.subtitle));
+    if (found.dateLabel) descParts.push(`Historical Era: ${found.dateLabel}`);
+    return {
+      id: found.id,
+      title: String(found.title || found.id),
+      description: descParts.join('\n\n'),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function hasFlag(args, flag) {
+  return args.includes(flag) || args.some((a) => a.startsWith(`${flag}=`));
+}
+
+function inferSceneIdFromFilename(filePath) {
+  const base = path.basename(filePath, path.extname(filePath));
+  const match = base.match(
+    /^history-(.+?)-(?:1080p|720p|1080p-landscape|720p-landscape)-(?:9x16|16x9)$/i
+  );
+  return match ? match[1] : '';
+}
+
+function printUploadUsage() {
+  console.log(`Usage:
+  studio-cli.mjs upload [--scene <id> | --file <mp4>] [options]
+  studio-cli.mjs youtube <check-auth|set-client|login|logout|inspect|upload> [options]
+
+Wrapper options (upload):
+  --file <mp4>          Path to an existing .mp4 file
+  --scene <id>          Scene ID to export/upload (default: zimmermann-telegram)
+  --resolution <res>    1080p | 720p | 1080p-landscape | 720p-landscape (default: 1080p)
+  --footage <actId>     Optional footage act filter for headless export
+  --timeout <sec>       Headless export timeout in seconds (default: 180)
+  --skip-export         Fail instead of auto-exporting if expected .mp4 is missing
+
+YouTube options (upload / youtube upload):
+  --title <text>        Video title (auto-filled from scene metadata; appends #Shorts unless --no-shorts-tag)
+  --description <text>  Video description (auto-filled from scene subtitle & era)
+  --tags <csv>          Comma-separated tags
+  --privacy <mode>      private | unlisted | public (default: private)
+  --category <id>       YouTube category ID (default: 27 Education)
+  --made-for-kids <b >  true | false (default: false)
+  --publish-at <iso>    Scheduled ISO-8601 publish timestamp
+  --thumbnail <path>    Optional PNG/JPEG custom thumbnail path
+  --no-shorts-tag       Do not auto-append #Shorts
+  --chunk-mb <n>        Resumable upload chunk size in MB (default: 8)
+  --dry-run             Validate & inspect MP4 without uploading bytes
+  --config-dir <dir>    Override auth config directory
+  --json                Output structured JSON`);
+}
+
+async function runUploadCommand(args) {
+  const { runCli } = await import('./youtube_upload.mjs');
+  if (args.includes('--help') || args.includes('-h')) {
+    printUploadUsage();
+    return 0;
+  }
+
+  let explicitFile = getArgValue(args, '--file', '');
+  const positionalMp4 = !explicitFile
+    ? args.find((a) => !a.startsWith('-') && a.toLowerCase().endsWith('.mp4')) || ''
+    : '';
+  if (!explicitFile && positionalMp4) {
+    explicitFile = positionalMp4;
+  }
+
+  const explicitScene = getArgValue(args, '--scene', '');
+  const sceneId = explicitScene || (explicitFile ? inferSceneIdFromFilename(explicitFile) : 'zimmermann-telegram');
+  const resolution = getArgValue(args, '--resolution', '1080p');
+  const footage = getArgValue(args, '--footage', '');
+  const timeout = getArgValue(args, '--timeout', '180');
+  const skipExport = args.includes('--skip-export');
+  const jsonOut = args.includes('--json');
+
+  let targetMp4Path = explicitFile
+    ? path.resolve(explicitFile)
+    : buildExpectedExportFilePath(sceneId || 'zimmermann-telegram', resolution, footage);
+
+  if (!explicitFile && !fs.existsSync(targetMp4Path)) {
+    if (skipExport) {
+      const msg = `Exported MP4 not found at ${targetMp4Path} (--skip-export set). Run "studio-cli.mjs export --scene ${sceneId} --resolution ${resolution}" first.`;
+      if (jsonOut) {
+        console.log(JSON.stringify({ ok: false, error: msg }, null, 2));
+      } else {
+        console.error(`[upload] ${msg}`);
+      }
+      return 1;
+    }
+    const exportArgs = ['--scene', sceneId || 'zimmermann-telegram', '--resolution', resolution, '--timeout', timeout];
+    if (footage) exportArgs.push('--footage', footage);
+    const exp = await runHeadlessExportInternal(exportArgs);
+    if (!exp.ok) {
+      return 1;
+    }
+    if (exp.savedPath) {
+      targetMp4Path = exp.savedPath;
+    }
+  }
+
+  const wrapperValueFlags = new Set(['--file', '--scene', '--resolution', '--footage', '--timeout']);
+  const wrapperBoolFlags = new Set(['--skip-export']);
+  const forwardedArgs = [];
+  for (let i = 0; i < args.length; i++) {
+    const token = args[i];
+    if (token === positionalMp4) continue;
+    if (wrapperBoolFlags.has(token)) continue;
+    if (wrapperValueFlags.has(token)) {
+      i++;
+      continue;
+    }
+    let matchedEq = false;
+    for (const vf of wrapperValueFlags) {
+      if (token.startsWith(`${vf}=`)) {
+        matchedEq = true;
+        break;
+      }
+    }
+    if (matchedEq) continue;
+    forwardedArgs.push(token);
+  }
+
+  const sceneMeta = await resolveSceneMetadata(sceneId);
+  if (sceneMeta) {
+    if (!hasFlag(forwardedArgs, '--title') && sceneMeta.title) {
+      forwardedArgs.push('--title', sceneMeta.title);
+    }
+    if (!hasFlag(forwardedArgs, '--description') && sceneMeta.description) {
+      forwardedArgs.push('--description', sceneMeta.description);
+    }
+  }
+
+  try {
+    await runCli(['upload', targetMp4Path, ...forwardedArgs]);
+    return 0;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (jsonOut) {
+      console.log(JSON.stringify({ ok: false, error: msg }, null, 2));
+    } else {
+      console.error(`[upload] ${msg}`);
+    }
+    return 1;
   }
 }
 
@@ -713,8 +902,32 @@ async function main() {
   } else if (cmd === 'export') {
     const ok = await runHeadlessExport(args.slice(1));
     process.exit(ok ? 0 : 1);
+  } else if (cmd === 'upload') {
+    const exitCode = await runUploadCommand(args.slice(1));
+    process.exit(exitCode);
+  } else if (cmd === 'youtube') {
+    const subArgs = args.slice(1);
+    if (subArgs.length === 0 || subArgs[0] === '--help' || subArgs[0] === '-h' || subArgs[0] === 'help') {
+      printUploadUsage();
+      process.exit(0);
+    }
+    const { runCli } = await import('./youtube_upload.mjs');
+    try {
+      await runCli(subArgs);
+      process.exit(0);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (subArgs.includes('--json')) {
+        console.log(JSON.stringify({ ok: false, error: msg }, null, 2));
+      } else {
+        console.error(`[youtube] ${msg}`);
+      }
+      process.exit(1);
+    }
   } else {
-    console.error(`Unknown studio-cli command: ${cmd}. Use: typecheck | test | build | dev | export`);
+    console.error(
+      `Unknown studio-cli command: ${cmd}. Use: typecheck | test | build | dev | export | upload | youtube`
+    );
     process.exit(1);
   }
 }

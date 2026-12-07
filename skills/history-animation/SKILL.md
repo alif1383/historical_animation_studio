@@ -36,8 +36,8 @@ import { TOKENS, svgUrl } from '../theme/tokens';
 - `TOKENS.canvas`: `{ width: 540, height: 960, viewBox: '0 0 540 960', aspectRatio: '9 / 16' }`
 - `TOKENS.safeZone`: `{ top: 110, bottom: 150, right: 90, left: 24 }`
 - `TOKENS.timing`: `{ fps: 30, frameDurationMs: 1000 / 30, mouthFps: 8, sampleSceneDurationSec: 24 }`
-- `TOKENS.filters.ids`: `{ mapRelief: 'map-relief', dropShadow: 'drop-shadow', stickerShadow: 'sticker-shadow' }`
-- `TOKENS.colors`, `TOKENS.strokes`, `TOKENS.typography`
+- `TOKENS.filters.ids`: `{ mapRelief: 'map-relief', dropShadow: 'drop-shadow', stickerShadow: 'sticker-shadow', censorBlur: 'censor-blur' }`
+- `TOKENS.colors` (including censor accents `cartoonCrimson`, `censorBar`, `censorTape`, `censorFrost`), `TOKENS.strokes`, `TOKENS.typography`
 
 ---
 
@@ -48,11 +48,12 @@ import { TOKENS, svgUrl } from '../theme/tokens';
 2. **Nodes Sorted by `zIndex` inside `#camera-rig`**:
    - **Backdrops (`type: 'backdrop'`)**: `wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`, or `solid`.
    - **Maps (`type: 'map'`)**: Delegated to `renderMapLayer()` (`src/map/mapRenderer.ts`) with Natural Earth 50m countries, `#map-relief` multiply shading, `customRegions`, `cities`, `regionLabels`, animated `arrows` + `traveler` icons, and `unitOverlays`.
-   - **Characters (`type: 'character'`)**, **Props (`type: 'prop'`)**, and **Annotations (`type: 'annotation'`)** (passing `facingAngle`, `armPose`, `leftArmPose`, `rightArmPose`, `headTilt`, and `expression`).
-3. **No Character Speech/Thought Bubbles — Kinetic Yellow Subtitles Only**: **Do NOT place speech or thought text bubbles (`speechText` / `speechStyle`) above characters.** Display all spoken narration and character dialogue exclusively via the bottom-center bold italic yellow (`#FFD426`) kinetic `subtitles[]` layer (`1–3` uppercase words per beat), while driving `isSpeaking: true` (`8 FPS` `mouthFrameIndex`) on speaking characters during their exact WAV window. *(Note: `renderer.ts` retains internal `CHARACTER_SPEECH_ANCHORS` / clamped bubble support solely for backward schema compatibility.)*
+   - **Characters (`type: 'character'`)**, **Props (`type: 'prop'`)**, and **Annotations (`type: 'annotation'`)** (passing `facingAngle`, `armPose`, `leftArmPose`, `rightArmPose`, `headTilt`, `expression`, and `censoredImpact`).
+3. **No Character Speech/Thought Bubbles — 100% Verbatim Kinetic Yellow Subtitles Only**: **Do NOT place speech or thought text bubbles (`speechText` / `speechStyle`) above characters.** Display all spoken narration and character dialogue exclusively via the bottom-center bold italic yellow (`#FFD426`) kinetic `subtitles[]` layer (`1–3` uppercase words per beat), while driving `isSpeaking: true` (`8 FPS` `mouthFrameIndex`) on speaking characters during their exact WAV window. *(Note: `renderer.ts` retains internal `CHARACTER_SPEECH_ANCHORS` / clamped bubble support solely for backward schema compatibility.)*
+   - **Mandatory Verbatim Sync Rule**: Every `SubtitleCue` in `scene.subtitles[]` **MUST 100% match the exact verbatim words being spoken in the audio at that exact moment** — split the exact spoken transcript (excluding non-verbal vocal tags like `<gasp>` / `<short pause>`) into consecutive `1–3` uppercase word chunks covering every spoken word in order. **NEVER** paraphrase, summarize into topic labels/keywords, skip spoken words, invent unvoiced words, or display subtitles during silent gaps. Time each chunk's `[startTime, endTime]` strictly within its parent WAV's measured `[clip.startTime, clip.startTime + actualWavDuration]` window (weighted by word/syllable length and punctuation/`<short pause>` beats), leaving silent gaps subtitle-free.
 4. **HUD Layer (`#layer-hud`, unaffected by camera pan/zoom)**:
    - **Top-Right Date/Era Stamp (`#hud-date-stamp`)**: Uses `activeAct.dateLabel ?? scene.dateLabel` in bold condensed uppercase white with dark outline.
-   - **Bottom-Center Kinetic Shorts Subtitles (`#hud-subtitles`)**: Renders `subtitles: SubtitleCue[]` (`1–3` uppercase `#FFD426` bold italic words with `easeOutBack` pop-in above `safeZone.bottom`).
+   - **Bottom-Center Kinetic Shorts Subtitles (`#hud-subtitles`)**: Renders verbatim word-synced `subtitles: SubtitleCue[]` (`1–3` uppercase `#FFD426` bold italic words with `easeOutBack` pop-in above `safeZone.bottom`).
    - **Optional Safe-Zone Guide (`#hud-safe-zone`)**: Toggled via `showSafeZoneOverlay: true` or `#chk-safe-zone` in Studio UI.
 
 ---
@@ -77,6 +78,13 @@ import { TOKENS, svgUrl } from '../theme/tokens';
    - **14 `CharacterExpression` emotions**: `'neutral' | 'angry' | 'worried' | 'determined' | 'shocked' | 'smug' | 'sad' | 'squint_suspicious' | 'deadpan_squint' | 'skeptical' | 'panic' | 'awkward_sweat' | 'excited' | 'facepalm_groan'`.
    - **Smooth `headTilt`** (degrees around neck pivot) interpolates smoothly or snaps with `hold: true`.
    - **8 FPS Mouth Sync**: Set `isSpeaking: true` on any voiced on-screen character across their exact `[startTime, startTime + duration]` window and return to `isSpeaking: false` when silent.
+7. **Stylized Censored Cartoon Violence / Comedic Blur (`#censor-blur`, `censor_patch`, `censoredImpact`)**:
+   - Keep historical battle, duel, musket, or cannonball mishaps punchy, funny, clearly readable in silhouette, and safe for YouTube Shorts without graphic gore:
+     - **On Characters (`CharacterNode` / `NodeKeyframe`)**: Set `censoredImpact?: CensoredImpactKind` (`'none' | 'head_blur' | 'torso_blur' | 'mosaic_head'`) to apply frosted `#censor-blur` impact puffs or mosaic censor overlays directly onto `soldier`, `officer`, or `leader`.
+     - **Standalone Prop (`PropKind: 'censor_patch'`)**: Place `variant: 'blur_splat' | 'mosaic_grid' | 'censored_bar'` (with optional `text`, default `'CENSORED'`) at impact coordinates or animated mid-beat via timeline `visible`/`scale`/`rotate`.
+8. **Visual Faction Cohesion for Group Comparisons & Snappy Cut Pacing**:
+   - Whenever staging or comparing two+ groups/factions (e.g., Romans vs. Greeks, Sparta vs. Athens, Union vs. Confederacy), maintain strict visual faction cohesion: every character in Group A must share unmistakable unifying visual characteristics (`uniformColor`, `helmetStyle`, `flagCode` emblems, shield/prop style, aligned with map `countryColors`) that contrast sharply with Group B at a glance.
+   - Keep inter-clip audio gaps ultra-tight (`~0.05–0.15s`) and act-cut buffers snappy (`~0.10–0.25s` after the final spoken word) so cuts land with zero dead air.
 
 ---
 
@@ -159,7 +167,7 @@ URL parameters: `?scene=<id|key>`, `?footage=<actId>`, `?t=<seconds>`, `?autopla
 | `1–3` | Interior / studio backdrops (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`, `solid`) |
 | `4–9` | World / regional `MapNode` layers (`renderMapLayer`) |
 | `10–25` | Characters (`soldier`, `officer`, `leader`, `crowd_formation`) |
-| `26–35` | Props (`bomber_plane`, `battleship`, `explosion_burst`, `wax_envelope`, `stamp_banner`, `stat_counter`) |
+| `26–35` | Props (`bomber_plane`, `battleship`, `explosion_burst`, `wax_envelope`, `stamp_banner`, `stat_counter`, `censor_patch`) |
 | `36–45` | Manual `AnnotationNode` overlays & callouts |
 | *(Auto HUD)* | Date stamp (`#hud-date-stamp`) & Kinetic `#FFD426` subtitles (`#hud-subtitles` — all narration & character dialogue) |
 

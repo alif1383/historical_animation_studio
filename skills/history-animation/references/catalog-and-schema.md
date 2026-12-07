@@ -35,7 +35,7 @@
 
 ---
 
-## 3. Props (`PropKind` — 6 Built-In Props)
+## 3. Props (`PropKind` — 7 Built-In Props)
 
 | `PropKind` | Renderer | File | Key Options |
 |---|---|---|---|
@@ -45,6 +45,7 @@
 | `'wax_envelope'` | `renderWaxEnvelope` | `src/assets/props/waxEnvelope.ts` | Cream dispatch envelope with red wax seal. |
 | `'stamp_banner'` | `renderStampBanner` | `src/assets/props/stampBanner.ts` | `variant: 'red_stamp'` (tilted red outline box e.g. `'WAR!'`) or `'white_pill'` (tilted white pill with dark outline/shadow e.g. `'LEFT WEEKS AGO'`). |
 | `'stat_counter'` | `renderStatCounter` | `src/assets/props/statCounter.ts` | Bold yellow outlined stat number (`text: '28,000'`, `'40,000'`) with drop shadow. |
+| `'censor_patch'` | `renderCensorPatch` | `src/assets/props/censorPatch.ts` | YouTube-safe stylized cartoon censor patch (`variant: 'blur_splat' | 'mosaic_grid' | 'censored_bar'`, optional `color` & `text` e.g. `'CENSORED'`, uses `#censor-blur`). |
 
 ---
 
@@ -69,6 +70,8 @@ export type CharacterExpression =
   | 'neutral' | 'angry' | 'worried' | 'determined' | 'shocked' | 'smug' | 'sad'
   | 'squint_suspicious' | 'deadpan_squint' | 'skeptical' | 'panic'
   | 'awkward_sweat' | 'excited' | 'facepalm_groan';
+export type CensoredImpactKind = 'none' | 'head_blur' | 'torso_blur' | 'mosaic_head';
+export type CensorPatchVariant = 'blur_splat' | 'mosaic_grid' | 'censored_bar';
 
 export interface BaseSceneNode {
   id: string;
@@ -112,6 +115,7 @@ export interface CharacterActingFields {
   rightArmPose?: ArmPose;
   headTilt?: number;
   expression?: CharacterExpression;
+  censoredImpact?: CensoredImpactKind;
   isSpeaking?: boolean;
   speechText?: string;
   speechStyle?: 'speech' | 'thought';
