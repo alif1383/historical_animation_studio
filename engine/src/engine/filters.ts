@@ -16,6 +16,7 @@ export function renderEngineDefs(options: FilterRenderOptions = {}): string {
   const relief = TOKENS.filters.mapRelief;
   const ds = TOKENS.filters.dropShadow;
   const ss = TOKENS.filters.stickerShadow;
+  const cb = TOKENS.filters.censorBlur;
 
   const mapReliefFilter = svgEl(
     'filter',
@@ -93,12 +94,30 @@ export function renderEngineDefs(options: FilterRenderOptions = {}): string {
     ]
   );
 
+  const censorBlurFilter = svgEl(
+    'filter',
+    {
+      id: TOKENS.filters.ids.censorBlur,
+      x: '-35%',
+      y: '-35%',
+      width: '170%',
+      height: '170%',
+    },
+    [
+      svgEl('feGaussianBlur', {
+        in: 'SourceGraphic',
+        stdDeviation: cb.stdDeviation,
+      }),
+    ]
+  );
+
   const extra = options.extraDefs ?? [];
 
   return svgEl('defs', {}, [
     mapReliefFilter,
     dropShadowFilter,
     stickerShadowFilter,
+    censorBlurFilter,
     ...extra,
   ]);
 }

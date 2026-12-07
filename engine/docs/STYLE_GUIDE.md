@@ -66,6 +66,11 @@ Always import from `TOKENS.colors` — never hardcode hex colors in scenes, maps
   - `explosionYellow`: `#FDE047`
   - `explosionOrange`: `#F97316`
   - `explosionRed`: `#EF4444`
+- **Censor & Impact Effects**:
+  - `cartoonCrimson`: `#B91C1C`
+  - `censorBar`: `#111827`
+  - `censorTape`: `#DC2626`
+  - `censorFrost`: `#F8FAFC`
 - **Shorts HUD, Date Stamps & Kinetic Subtitles**:
   - `subtitleYellow`: `#FFD426`
   - `subtitleStroke`: `#000000`
@@ -82,6 +87,7 @@ Always import from `TOKENS.colors` — never hardcode hex colors in scenes, maps
   - `mapRelief` (`'map-relief'`): `<feTurbulence baseFrequency={0.035} numOctaves={4} seed={7} />` + `<feDiffuseLighting surfaceScale={2.2} azimuth={315} elevation={48} />` composited with `mix-blend-mode: multiply` over map land/faction polygons.
   - `dropShadow` (`'drop-shadow'`): Soft shadow (`dy: 4, stdDeviation: 4, floodOpacity: 0.35`) for subtitles, aircraft, and callouts.
   - `stickerShadow` (`'sticker-shadow'`): Tight shadow (`dy: 2, stdDeviation: 2, floodOpacity: 0.45`) for pill banners and HUD badges.
+  - `censorBlur` (`'censor-blur'`): Gaussian blur (`stdDeviation: 6.5`, expanded bounds `-35%..170%`) for stylized YouTube-safe comedic impact splatters and character censorship overlays.
 - **Timing (`TOKENS.timing`)**:
   - `fps: 30` (`frameDurationMs: 1000 / 30`) — Smooth motion with named easings (`linear`, `easeOutCubic`, `easeInOutCubic`, `easeOutBack`) plus `hold: true` for instant OverSimplified comic cuts.
   - `mouthFps: 8` — Stepped 8 FPS speaking mouth cadence (`mouthFrameIndex`) while `isSpeaking: true`.
@@ -97,6 +103,7 @@ Always import from `TOKENS.colors` — never hardcode hex colors in scenes, maps
 ## 4. Continuity, Action Blocking, Comedic Beats & Hero Proportions
 - **Location-Driven Backdrops**: Switch between `map` layers and interior backdrops (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`) on every beat location jump (`hold: true` for instant comic cuts).
 - **Action Blocking & `1.5s–3.5s` Quick-Cut Cadence**: Never park a character motionless for `> 3–4s`; use physical runs/entrances, `facingAngle` turns (`front`, `three_quarter_right`, `three_quarter_left`, `side_right`, `side_left`), curved Bezier `armPose` shifts (14 poses), `headTilt`, and `1–2` comedic *OverSimplified* reaction close-ups (`deadpan_squint`, `squint_suspicious`, `panic`, `skeptical`, `facepalm_groan`, `head_scratch`, `shrug`) per Short.
+- **Stylized Censored Cartoon Violence / Comedic Blur**: Keep battle/duel/cannonball/musket mishaps clearly readable in silhouette, funny, and YouTube-safe without graphic gore using `censor_patch` (`'blur_splat' | 'mosaic_grid' | 'censored_bar'`) and `CharacterNode.censoredImpact` (`'head_blur' | 'torso_blur' | 'mosaic_head'`) with `#censor-blur`.
 - **Accurate World Maps**: Always render real geography from `src/map/` (`worldCountries`, `worldCities`, `HISTORICAL_CITIES_SUPPLEMENT`, `customRegions` in `[lat, lon][]`) rather than hand-drawing approximate country shapes.
 - **8 FPS Speaking Mouth Sync**: Animate `isSpeaking` + `mouthFrameIndex` for every on-screen speaking character across all 5 `facingAngle` views and 14 expressions during their exact voiceover window and close the mouth when silent.
 - **Canonical `+X` Facing & Kinetic Subtitles Only (No Speech Bubbles)**: Characters face right (`+X`) at `flipX: false` and left (`-X`) at `flipX: true`. **Do NOT place speech or thought text bubbles above characters** — deliver all spoken narration and character dialogue exclusively via bottom-center bold italic yellow (`#FFD426`) kinetic `subtitles[]` (`1–3` uppercase words per beat), paired with `8 FPS` speaking mouth animation (`isSpeaking: true`).

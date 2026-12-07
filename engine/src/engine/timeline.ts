@@ -5,6 +5,7 @@ import type {
   BubbleStyle,
   BubbleTailDirection,
   CameraKeyframe,
+  CensoredImpactKind,
   CharacterExpression,
   CharacterState,
   EasingKind,
@@ -40,6 +41,7 @@ export interface EvaluatedNodeState {
   leftArmPose?: ArmPose;
   rightArmPose?: ArmPose;
   headTilt?: number;
+  censoredImpact?: CensoredImpactKind;
   isSpeaking?: boolean;
   speechText?: string;
   speechStyle?: 'speech' | 'thought';
@@ -274,6 +276,9 @@ function evaluateSingleNode(
   const headTilt =
     combined.headTilt ??
     (node.type === 'character' ? node.headTilt : undefined);
+  const censoredImpact =
+    combined.censoredImpact ??
+    (node.type === 'character' ? node.censoredImpact : undefined);
   const speechText =
     combined.speechText !== undefined
       ? combined.speechText
@@ -331,6 +336,7 @@ function evaluateSingleNode(
     leftArmPose,
     rightArmPose,
     headTilt,
+    censoredImpact,
     isSpeaking,
     speechText,
     speechStyle,

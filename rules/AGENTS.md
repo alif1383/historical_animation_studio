@@ -27,6 +27,7 @@ The entire History Studio engine plus pure-JS dependencies (`vendor/typescript`,
 
 | Task / Trigger | Mandatory Skill |
 | :--- | :--- |
+| User wants video ideas, gives a broad/open historical prompt, or needs fact/controversy vetting | `skills/history-topic-researcher/SKILL.md` (`agents/history-topic-researcher.md`) |
 | User prompt is brief, high-level, or lacks detailed historical script/beats/voice specs | `skills/history-script/SKILL.md` |
 | Designing or editing world/regional maps, countries, cities, relief, arrows, or routes | `skills/history-map/SKILL.md` |
 | Designing or editing scenes, beats, timelines, camera, safe-zones, date stamps, or subtitles | `skills/history-animation/SKILL.md` |
@@ -62,7 +63,7 @@ Use the single main orchestrator **`history-video-director`** (or act as orchest
 
 Details, tables, and code patterns for each guardrail live in the linked skill:
 
-1. **Script First When Undetailed** (`history-script`): If the user hasn't supplied a detailed script, generate the full fast-paced `20–55s` Shorts arc (hook in first `2s`), geographic anchors, top-right Date/Era stamps, bottom-center kinetic yellow subtitle beats (`1–3` uppercase words), character voice casting & `--style` direction sheet, and dynamic tension/war/victory BGM/SFX cue sheet before building.
+1. **Topic Research & Script First When Undetailed** (`history-topic-researcher`, `history-script`): If the user wants historical ideas or gives a broad/open prompt without a chosen subject, spawn `history-topic-researcher` (`invoke_subagent`) first to surface non-controversial, obscure/funny stories verified via `search_web` with explicit weak-evidence / multiple-viewpoints disclosures. Then generate the fast-paced `20–55s` Shorts arc (hook in first `2s`), geographic anchors, top-right Date/Era stamps, bottom-center kinetic yellow subtitle beats (`1–3` uppercase words), character voice casting & `--style` direction sheet, and dynamic tension/war/victory BGM/SFX cue sheet before building.
 2. **Vertical 9:16 Shorts Format & Safe-Zones** (`history-animation`):
    - Primary logical stage is **`540×960`** (`9:16`, exporting at `1080×1920` `1080p` or `720×1280` `720p`; optional future 16:9 horizontal presets `1080p-landscape` / `720p-landscape`).
    - Keep critical map labels, characters, stat counters, date stamps, and kinetic subtitles clear of YouTube/TikTok/Reels HUD overlaps using `TOKENS.safeZone` (`top: 110`, `bottom: 150`, `right: 90`, `left: 24`).
@@ -72,7 +73,7 @@ Details, tables, and code patterns for each guardrail live in the linked skill:
    - Never hand-draw crude fake country silhouettes when `countryColors`, `customRegions` (`[lat, lon][]`), city markers, solid/dashed arrows, and map-anchored units/explosions are built in.
 4. **Historical Staging, Action Blocking, Comedic Beats & Hero Proportions** (`history-animation`, `history-asset-builder`, `history-script`):
    - Visibly change backdrops (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`, or `map` viewports) whenever location or format shifts between beats.
-   - **Action Blocking & Quick Cuts (`1.5s–3.5s`)**: Never leave a lone character standing still talking for `> 3–4s`; use sprint entrances, `facingAngle` turns, curved `armPose` shifts, `hold: true` comic cuts, `zoom: 1.5–1.95` reaction punch-ins, and `1–2` comedic OverSimplified reaction beats (`deadpan_squint`, `panic`, `skeptical`, `facepalm_groan`, `headTilt`, `head_scratch`, `shrug`).
+   - **Action Blocking & Quick Cuts (`1.5s–3.5s`)**: Never leave a lone character standing still talking for `> 3–4s`; use sprint entrances, `facingAngle` turns, curved `armPose` shifts, `hold: true` comic cuts, `zoom: 1.5–1.95` reaction punch-ins, and `1–2` comedic OverSimplified reaction beats (`deadpan_squint`, `panic`, `skeptical`, `facepalm_groan`, `headTilt`, `head_scratch`, `shrug`). Keep any slapstick battle/duel/musket/cannonball impact YouTube-safe using stylized cartoon censorship (`#censor-blur`, `PropKind: 'censor_patch'` with `'blur_splat' | 'mosaic_grid' | 'censored_bar'`, or `CharacterNode.censoredImpact` `'head_blur' | 'torso_blur' | 'mosaic_head'`).
    - Enforce **in-scene object & unit permanence** and **hero 9:16 vertical proportions** on `540×960` (single foreground hero `38%–48%` stage height `scale: 2.8–3.3`, foreground 3-soldier squad `36%–45%` height `scale: 2.5–3.0` spanning `75%–88%` width, reaction close-up `55%–75%` frame height, 4-drawer cabinets along side/rear walls taller than heroes).
 5. **Multi-Angle Character Rigging, Expressive Arms, Flags & Kinetic Subtitles (No Speech Bubbles)** (`history-asset-builder`, `history-animation`):
    - Support 5 `FacingAngle` views, 14 curved Bezier `ArmPose` poses (`armPose`/`leftArmPose`/`rightArmPose`), 14 `CharacterExpression` emotions, and `headTilt`, plus canonical `+X` forward facing (`flipX: false` = right).

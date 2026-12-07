@@ -78,6 +78,12 @@ export const TOKENS = {
     explosionOrange: '#F97316',
     explosionRed: '#EF4444',
 
+    // Censor & Impact Effects
+    cartoonCrimson: '#B91C1C',
+    censorBar: '#111827',
+    censorTape: '#DC2626',
+    censorFrost: '#F8FAFC',
+
     // Shorts HUD, Date Stamps & Kinetic Subtitles
     subtitleYellow: '#FFD426',
     subtitleStroke: '#000000',
@@ -113,6 +119,7 @@ export const TOKENS = {
       mapRelief: 'map-relief',
       dropShadow: 'drop-shadow',
       stickerShadow: 'sticker-shadow',
+      censorBlur: 'censor-blur',
     },
     mapRelief: {
       baseFrequency: 0.035,
@@ -133,6 +140,9 @@ export const TOKENS = {
       dy: 2,
       stdDeviation: 2,
       floodOpacity: 0.45,
+    },
+    censorBlur: {
+      stdDeviation: 6.5,
     },
   },
 

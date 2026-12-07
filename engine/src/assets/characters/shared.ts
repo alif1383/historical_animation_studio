@@ -11,12 +11,14 @@ import {
 import type {
   AnnotationNode,
   ArmPose,
+  CensoredImpactKind,
   CharacterExpression,
   CharacterState,
   FacingAngle,
   HelmetStyle,
 } from '../../engine/schema';
 import { renderFlag } from '../flags';
+import { renderCensorPatch } from '../props/censorPatch';
 import type { SpeechBubbleOptions } from './types';
 
 let headGradCounter = 0;
@@ -2196,5 +2198,129 @@ export function renderAnnotation(node: Partial<AnnotationNode>): string {
       opacity: node.opacity,
     },
     parts
+  );
+}
+
+export interface CensoredImpactOverlayOptions {
+  cx?: number;
+  headCy?: number;
+  torsoCy?: number;
+  helmetStyle?: HelmetStyle;
+  uniformColor?: string;
+  flagCode?: string;
+  facingAngle?: FacingAngle;
+}
+
+/**
+ * Renders a YouTube-safe stylized cartoon censorship overlay (`'head_blur' | 'mosaic_head' | 'torso_blur'`)
+ * so slapstick historical impact moments stay funny and readable in silhouette while obscured.
+ */
+export function renderCensoredImpactOverlay(
+  kind: CensoredImpactKind | undefined,
+  opts: CensoredImpactOverlayOptions = {}
+): string {
+  if (!kind || kind === 'none') return '';
+
+  const {
+    cx = 0,
+    headCy = -88,
+    torsoCy = -44,
+    helmetStyle = 'none',
+    uniformColor = TOKENS.colors.khakiOlive,
+    flagCode,
+    facingAngle = 'front',
+  } = opts;
+
+  const { inkOutline, cabinetDark, stampRed, statYellow } = TOKENS.colors;
+
+  if (kind === 'torso_blur') {
+    return svgEl(
+      'g',
+      {
+        'data-part': 'censored-impact',
+        'data-censored-kind': 'torso_blur',
+      },
+      [
+        renderCensorPatch({
+          kind: 'censor_patch',
+          variant: 'blur_splat',
+          x: cx,
+          y: torsoCy,
+          scale: 0.72,
+        }),
+      ]
+    );
+  }
+
+  // 'head_blur' or 'mosaic_head'
+  const neckSmoke = svgEl(
+    'g',
+    { 'data-part': 'neck-blast-smoke' },
+    [
+      inkPath(
+        `M ${cx - 10} ${headCy + 22} L ${cx - 6} ${headCy + 14} L ${cx} ${
+          headCy + 19
+        } L ${cx + 6} ${headCy + 13} L ${cx + 10} ${headCy + 22} Z`,
+        TOKENS.colors.cartoonCrimson,
+        { strokeWidth: 1.8 }
+      ),
+      svgEl('circle', {
+        cx: cx - 12,
+        cy: headCy + 12,
+        r: 6,
+        fill: '#94A3B8',
+        opacity: 0.72,
+      }),
+      svgEl('circle', {
+        cx: cx + 11,
+        cy: headCy + 10,
+        r: 5.5,
+        fill: '#CBD5E1',
+        opacity: 0.72,
+      }),
+    ]
+  );
+
+  const patchVariant = kind === 'mosaic_head' ? 'mosaic_grid' : 'blur_splat';
+  const patchEl = renderCensorPatch({
+    kind: 'censor_patch',
+    variant: patchVariant,
+    x: cx,
+    y: headCy,
+    scale: kind === 'mosaic_head' ? 0.94 : 0.92,
+  });
+
+  // Flying tilted helmet/cap knocked askew above the blast for unmistakable OverSimplified comedy
+  const flyingStyle: HelmetStyle =
+    helmetStyle === 'none' ? 'peaked_cap' : helmetStyle;
+  const facing = getFacingMetrics(facingAngle);
+  const flyingHeadgear = svgEl(
+    'g',
+    {
+      'data-part': 'flying-headgear',
+      transform: svgTransform({
+        x: round2(cx + 16),
+        y: round2(headCy - 24),
+        rotate: 32,
+        scale: 0.88,
+      }),
+    },
+    [
+      renderHeadgear(0, 14, 19, flyingStyle, flagCode, uniformColor, facing, {
+        inkOutline,
+        cabinetDark,
+        stampRed,
+        statYellow,
+      }),
+    ]
+  );
+
+  return svgEl(
+    'g',
+    {
+      'data-part': 'censored-impact',
+      'data-censored-kind': kind,
+    },
+    [neckSmoke, patchEl, flyingHeadgear]
   );
 }

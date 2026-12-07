@@ -231,6 +231,17 @@ export type CharacterExpression =
   | 'excited'
   | 'facepalm_groan';
 
+export type CensoredImpactKind =
+  | 'none'
+  | 'head_blur'
+  | 'torso_blur'
+  | 'mosaic_head';
+
+export type CensorPatchVariant =
+  | 'blur_splat'
+  | 'mosaic_grid'
+  | 'censored_bar';
+
 export type HelmetStyle =
   | 'brodie'
   | 'stahlhelm'
@@ -256,6 +267,8 @@ export interface CharacterNode extends BaseSceneNode {
   rightArmPose?: ArmPose;
   /** Head tilt angle in degrees */
   headTilt?: number;
+  /** Optional blur/mosaic censorship effect on character head or torso */
+  censoredImpact?: CensoredImpactKind;
   /** Country/faction flag code for helmet, shoulder patch, or lapel pin */
   flagCode?: string;
   uniformColor?: ColorToken | string;
@@ -283,15 +296,16 @@ export type PropKind =
   | 'explosion_burst'
   | 'wax_envelope'
   | 'stamp_banner'
-  | 'stat_counter';
+  | 'stat_counter'
+  | 'censor_patch';
 
 export interface PropNode extends BaseSceneNode {
   type: 'prop';
   kind: PropKind;
   /** Display text for stamp_banner ('WAR!', 'LEFT WEEKS AGO') or stat_counter ('28,000') */
   text?: string;
-  /** Sub-style variant (e.g., 'red_stamp' | 'white_pill' for stamp_banner; 'allied' | 'axis' for vehicles) */
-  variant?: string;
+  /** Sub-style variant (e.g., 'red_stamp' | 'white_pill' for stamp_banner; 'blur_splat' | 'mosaic_grid' | 'censored_bar' for censor_patch; 'allied' | 'axis' for vehicles) */
+  variant?: CensorPatchVariant | string;
   color?: ColorToken | string;
   secondaryColor?: ColorToken | string;
   flagCode?: string;
@@ -350,6 +364,7 @@ export interface NodeKeyframe {
   leftArmPose?: ArmPose;
   rightArmPose?: ArmPose;
   headTilt?: number;
+  censoredImpact?: CensoredImpactKind;
   isSpeaking?: boolean;
   speechText?: string;
   speechStyle?: 'speech' | 'thought';

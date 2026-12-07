@@ -16,7 +16,9 @@ export {
   renderStickArms,
   renderSpeechBubble,
   renderAnnotation,
+  renderCensoredImpactOverlay,
 } from './shared';
+export type { CensoredImpactOverlayOptions } from './shared';
 export { renderHistoricalSoldier } from './historicalSoldier';
 export { renderHistoricalOfficer } from './historicalOfficer';
 export { renderHistoricalLeader } from './historicalLeader';

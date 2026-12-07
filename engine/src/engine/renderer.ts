@@ -61,6 +61,7 @@ function renderSingleNonMapNode(
         leftArmPose: state.leftArmPose ?? node.leftArmPose,
         rightArmPose: state.rightArmPose ?? node.rightArmPose,
         headTilt: state.headTilt ?? node.headTilt,
+        censoredImpact: state.censoredImpact ?? node.censoredImpact,
         frameIndex: frame.clock.frameIndex,
         mouthFrameIndex: frame.clock.mouthFrameIndex,
         fps: frame.clock.fps,

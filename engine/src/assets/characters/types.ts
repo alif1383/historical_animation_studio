@@ -1,5 +1,6 @@
 import type {
   ArmPose,
+  CensoredImpactKind,
   CharacterExpression,
   CharacterKind,
   CharacterState,
@@ -22,6 +23,8 @@ export interface CharacterRenderOptions {
   rightArmPose?: ArmPose;
   /** Head tilt angle in degrees around neck pivot */
   headTilt?: number;
+  /** Optional YouTube-safe blurred/mosaic censorship effect on head or torso */
+  censoredImpact?: CensoredImpactKind;
   /** 30 FPS frame index used for eye blinks & walk/idle subtle motion */
   frameIndex?: number;
   /** Stepped 8 FPS mouth animation frame index */

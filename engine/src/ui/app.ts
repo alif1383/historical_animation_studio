@@ -1,4 +1,5 @@
 import { TOKENS } from '../theme/tokens';
+import { renderEngineDefs } from '../engine/filters';
 import { svgEl } from '../engine/svgUtils';
 import { evaluateClock } from '../engine/clock';
 import {
@@ -6,6 +7,8 @@ import {
   type RenderSceneOptions,
 } from '../engine/renderer';
 import type {
+  CensorPatchVariant,
+  CensoredImpactKind,
   CharacterState,
   MapNode,
   SceneDefinition,
@@ -194,6 +197,11 @@ export function parseStudioUrlParams(
   };
 }
 
+export type AssetCatalogState =
+  | CharacterState
+  | CensorPatchVariant
+  | Exclude<CensoredImpactKind, 'none'>;
+
 export interface AssetCatalogItem {
   id: string;
   title: string;
@@ -201,9 +209,9 @@ export interface AssetCatalogItem {
   caption: string;
   viewBox: string;
   bgColor?: string;
-  states?: CharacterState[];
-  defaultState?: CharacterState;
-  renderInner: (frameIndex: number, state?: CharacterState) => string;
+  states?: AssetCatalogState[];
+  defaultState?: AssetCatalogState;
+  renderInner: (frameIndex: number, state?: AssetCatalogState) => string;
 }
 
 export const ASSET_CATALOG_ITEMS: readonly AssetCatalogItem[] = [
@@ -218,7 +226,7 @@ export const ASSET_CATALOG_ITEMS: readonly AssetCatalogItem[] = [
     renderInner: (frameIndex, state = 'talking') =>
       renderCharacter({
         kind: 'soldier',
-        state,
+        state: state as CharacterState,
         facingAngle: 'three_quarter_right',
         armPose: state === 'saluting' ? 'salute' : state === 'pointing' ? 'pointing_forward' : 'holding_rifle',
         expression: 'determined',
@@ -241,7 +249,7 @@ export const ASSET_CATALOG_ITEMS: readonly AssetCatalogItem[] = [
     renderInner: (frameIndex, state = 'talking') =>
       renderCharacter({
         kind: 'soldier',
-        state,
+        state: state as CharacterState,
         expression: 'determined',
         frameIndex,
         uniformColor: TOKENS.colors.polishKhaki,
@@ -262,7 +270,7 @@ export const ASSET_CATALOG_ITEMS: readonly AssetCatalogItem[] = [
     renderInner: (frameIndex, state = 'idle') =>
       renderCharacter({
         kind: 'officer',
-        state,
+        state: state as CharacterState,
         facingAngle: 'three_quarter_left',
         headTilt: 12,
         leftArmPose: 'relaxed_out',
@@ -289,7 +297,7 @@ export const ASSET_CATALOG_ITEMS: readonly AssetCatalogItem[] = [
     renderInner: (frameIndex, state = 'holding_paper') =>
       renderCharacter({
         kind: 'officer',
-        state,
+        state: state as CharacterState,
         facingAngle: 'three_quarter_right',
         armPose: state === 'pointing' ? 'pointing_forward' : 'holding_paper',
         expression: state === 'holding_paper' ? 'panic' : 'determined',
@@ -314,7 +322,7 @@ export const ASSET_CATALOG_ITEMS: readonly AssetCatalogItem[] = [
     renderInner: (frameIndex, state = 'pointing') =>
       renderCharacter({
         kind: 'leader',
-        state,
+        state: state as CharacterState,
         facingAngle: 'three_quarter_left',
         armPose: state === 'saluting' ? 'salute' : state === 'pointing' ? 'pointing_up' : 'hands_on_hips',
         expression: 'smug',
@@ -338,12 +346,34 @@ export const ASSET_CATALOG_ITEMS: readonly AssetCatalogItem[] = [
     renderInner: (frameIndex, state = 'idle') =>
       renderCharacter({
         kind: 'crowd_formation',
-        state,
+        state: state as CharacterState,
         frameIndex,
         uniformColor: TOKENS.colors.polishKhaki,
         helmetStyle: 'polish_wz31',
         squadCount: 24,
         comparisonSoldier: true,
+      }),
+  },
+  {
+    id: 'cat-censored-impact',
+    title: 'Censored Battle Impact (Character)',
+    category: 'Character',
+    caption: 'YouTube-safe frosted Gaussian blur / pixel mosaic impact overlay with flying headgear.',
+    viewBox: '-75 -158 150 178',
+    states: ['head_blur', 'mosaic_head', 'torso_blur'],
+    defaultState: 'head_blur',
+    renderInner: (frameIndex, state = 'head_blur') =>
+      renderCharacter({
+        kind: 'soldier',
+        state: 'idle',
+        facingAngle: 'three_quarter_right',
+        armPose: 'frantic_wave',
+        expression: 'panic',
+        frameIndex,
+        uniformColor: TOKENS.colors.khakiOlive,
+        helmetStyle: 'brodie',
+        flagCode: 'GBR',
+        censoredImpact: state as CensoredImpactKind,
       }),
   },
   {
@@ -468,6 +498,21 @@ export const ASSET_CATALOG_ITEMS: readonly AssetCatalogItem[] = [
       renderProp({ kind: 'explosion_burst', frameIndex }),
   },
   {
+    id: 'cat-censor-patch',
+    title: 'Censor Patch (Blur / Mosaic / Bar)',
+    category: 'Prop',
+    caption: 'Frosted Gaussian-blur crimson splat, chunky pixel mosaic & tilted CENSORED tape bar.',
+    viewBox: '-85 -55 170 110',
+    states: ['blur_splat', 'mosaic_grid', 'censored_bar'],
+    defaultState: 'blur_splat',
+    renderInner: (_frameIndex, state = 'blur_splat') =>
+      renderProp({
+        kind: 'censor_patch',
+        variant: state as CensorPatchVariant,
+        text: 'CENSORED',
+      }),
+  },
+  {
     id: 'cat-flags-pack',
     title: 'Nation Mini-Flags (41 Built-In)',
     category: 'Flag',
@@ -486,7 +531,7 @@ export const ASSET_CATALOG_ITEMS: readonly AssetCatalogItem[] = [
 export function renderAssetPreviewSvg(
   item: AssetCatalogItem,
   frameIndex = 0,
-  stateOverride?: CharacterState
+  stateOverride?: AssetCatalogState
 ): string {
   const [vx, vy, vw, vh] = item.viewBox.split(' ').map(Number);
   return svgEl(
@@ -499,6 +544,7 @@ export function renderAssetPreviewSvg(
       class: 'asset-preview-svg',
     },
     [
+      renderEngineDefs(),
       svgEl('rect', {
         x: vx,
         y: vy,
@@ -554,7 +600,7 @@ export function mountHistoryStudio(
     showSafeZoneOverlay: studioConfig.showSafeZone,
   };
 
-  const characterStateOverrides = new Map<string, CharacterState>();
+  const characterStateOverrides = new Map<string, AssetCatalogState>();
   let activeCatalogFilter: 'ALL' | AssetCatalogItem['category'] = 'ALL';
 
   const allCountries = listAllCountries();
@@ -1453,7 +1499,7 @@ export function mountHistoryStudio(
     const target = (e.target as HTMLElement).closest<HTMLButtonElement>('.pill-btn');
     if (!target) return;
     const assetId = target.dataset.assetId;
-    const st = target.dataset.state as CharacterState | undefined;
+    const st = target.dataset.state as AssetCatalogState | undefined;
     if (assetId && st) {
       characterStateOverrides.set(assetId, st);
       const clock = evaluateClock(

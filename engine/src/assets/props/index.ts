@@ -6,6 +6,7 @@ import { renderExplosionBurst } from './explosionBurst';
 import { renderWaxEnvelope } from './waxEnvelope';
 import { renderStampBanner } from './stampBanner';
 import { renderStatCounter } from './statCounter';
+import { renderCensorPatch } from './censorPatch';
 
 export type { PropRenderOptions } from './types';
 export { renderBomberPlane } from './bomberPlane';
@@ -14,10 +15,11 @@ export { renderExplosionBurst } from './explosionBurst';
 export { renderWaxEnvelope } from './waxEnvelope';
 export { renderStampBanner } from './stampBanner';
 export { renderStatCounter } from './statCounter';
+export { renderCensorPatch } from './censorPatch';
 
 /**
  * Renders any declarative historical prop
- * (`'bomber_plane' | 'battleship' | 'explosion_burst' | 'wax_envelope' | 'stamp_banner' | 'stat_counter'`).
+ * (`'bomber_plane' | 'battleship' | 'explosion_burst' | 'wax_envelope' | 'stamp_banner' | 'stat_counter' | 'censor_patch'`).
  */
 export function renderProp(options: PropRenderOptions): string {
   const { id, x, y, scale, rotate, flipX, opacity, kind } = options;
@@ -53,6 +55,9 @@ export function renderProp(options: PropRenderOptions): string {
       break;
     case 'stat_counter':
       inner = renderStatCounter(innerOpts);
+      break;
+    case 'censor_patch':
+      inner = renderCensorPatch(innerOpts);
       break;
   }
 
