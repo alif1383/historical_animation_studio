@@ -71,6 +71,7 @@ Default URL: **http://localhost:5176**
 
 - **If started cleanly**: Keep it running and give the user both the clickable `.mp4` file link and `http://localhost:5176/?scene=<sceneId>&autoplay=1`.
 - **If it could not be started** (e.g., port conflict or environment restriction): Still provide the exported `.mp4` link and tell the user clearly that the live preview server could not be started.
+- **Multi-Video Batch Mode**: Isolated `--slot <slug>` subagents may safely run headless CLI `export` concurrently (each binds ephemeral HTTP port `0` and an OS-unique Chromium temp profile), but **must NOT start `:5176` `dev` servers or prompt the user**. After merging all slots via `--collect-from`, the main agent launches **one** `:5176` `dev` server from `<mainWorkspace>` so every merged video is available in the Scene Switcher, delivers all `N` `.mp4` + preview links together, and prompts once for YouTube upload and `--promote-from`.
 
 ### URL Parameters (Live Studio Preview)
 
@@ -123,4 +124,4 @@ Examples:
 - `history-zimmermann-telegram-1080p-landscape-16x9.mp4`
 
 > [!CAUTION]
-> Do **not** stop the `:5176` Studio dev server after export unless the user explicitly asks.
+> Do **not** stop the `:5176` Studio dev server after export unless the user explicitly asks (in multi-video batches, only the main orchestrator runs `:5176` on the merged workspace).

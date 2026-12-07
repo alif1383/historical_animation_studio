@@ -53,6 +53,9 @@ Bootstrap `agy-node` and resolve an isolated workspace:
 # Windows
 & "<plugin-root>\scripts\bootstrap-node.cmd"
 agy-node "<plugin-root>\scripts\ensure_engine.mjs" --json
+# Multi-video parallel isolation & merge helpers (used automatically by history-video-director)
+agy-node "<plugin-root>\scripts\ensure_engine.mjs" --workspace "<main-workspace>" --slot "<scene-slug>" --json
+agy-node "<plugin-root>\scripts\ensure_engine.mjs" --workspace "<main-workspace>" --collect-from "<slot-1>" --collect-from "<slot-2>" --json
 ```
 
 Inside your resolved engine workspace (`cd <engine_dir>`):
@@ -86,7 +89,7 @@ Upload exported 9:16 `.mp4` Shorts directly via the zero-dependency YouTube Data
 
 ## Plugin Contents
 
-- `agents/` — `history-video-director` (main orchestrator) and `history-topic-researcher` (pre-script obscure/funny historical idea discovery & `search_web` fact-vetting subagent).
+- `agents/` — `history-video-director` (main orchestrator supporting both single Shorts and default parallel multi-video production via isolated `--slot` subagents merged back into one workspace) and `history-topic-researcher` (pre-script obscure/funny historical idea discovery & `search_web` fact-vetting subagent).
 - `skills/` — Modular playbooks: `history-topic-researcher`, `history-script`, `history-map`, `history-animation`, `history-asset-builder`, `history-voiceover`, `history-audio`, `history-studio-export`, and `history-youtube-upload`.
 - `engine/src/map/` — Bundled Natural Earth 50m world countries (`>= 177`), 1,200+ world cities + historical battlefields/capitals supplement, Web Mercator projection (`MAP_WORLD_SIZE = 4096`), `#map-relief` shaded topography, custom historical border polygons, and animated arrows/travelers.
 - `engine/src/assets/` — 41 SVG mini-flags, rectangular-torso OverSimplified-style `soldier`, `officer`, `leader`, and `crowd_formation` rigs with 5 facing angles, 14 arm poses, 14 expressions, optional YouTube-safe `censoredImpact`, and 8 FPS mouth cadence, crisp vector backdrops (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`), and props (`bomber_plane`, `battleship`, `explosion_burst`, `wax_envelope`, `stamp_banner`, `stat_counter`, `censor_patch`).

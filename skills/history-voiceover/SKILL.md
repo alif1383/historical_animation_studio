@@ -31,6 +31,9 @@ Checked in priority order: `--api-key` → `GEMINI_API_KEY` / `GOOGLE_API_KEY` /
 - If `check-key` exits `0` (`API key configured`) → proceed to **Step 3**.
 - If `check-key` exits `1` → follow **Step 2**.
 
+> [!NOTE]
+> **Multi-Video Batch Safety**: When producing multiple videos in parallel (`--slot <slug>`), run `check-key` (and `set-key` if missing) **once in the main orchestrator before spawning video subagents**. Parallel subagents must only run read-only `tts`/`dialogue`/`info` commands with explicit `--output "<slotDir>/public/audio/<slug>_<clip>.wav"` paths (prefixing every WAV with `<slug>_` to guarantee zero merge collisions) and must never call `set-key` or `voice-design` concurrently. `generate_audio.mjs` includes automatic jittered backoff retries on transient HTTP `429`/`503` responses for parallel RPM resilience.
+
 ---
 
 ## Step 2: When No API Key is Provided (No Default OS Synthesizer Fallback)

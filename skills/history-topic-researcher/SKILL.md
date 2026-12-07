@@ -48,12 +48,13 @@ When a historical story includes a duel, cannonball, guillotine, mutiny, or batt
 
 ## 4. Output Format — Pitch & Evidence Dossier
 
-Return **3–5 video pitches** (for open idea requests) or **1 deep-dive dossier** (for a chosen topic) using this exact structure:
+Return **3–5 video pitches** (for open idea requests), **1 deep-dive dossier** (for a chosen topic), or **`N` distinct, non-overlapping dossiers** (when `history-video-director` prepares a parallel multi-video batch — ensuring distinct eras, regions, and punchlines plus a unique kebab-case `Recommended Scene ID / Slug` per video for `--slot <slug>` isolation and `<slug>_` filename prefixing) using this exact structure:
 
 ```markdown
 # Historical Research Dossier: <Topic / Theme>
 
 ## Pitch 1: <Catchy Shorts Title>
+- **Recommended Scene ID / Slug**: `<unique-kebab-case-slug>` (e.g., `emu-war-1932` — used for `--slot` & file prefixes)
 - **Why It Works (Obscurity + Humor/Irony)**: 1–2 sentences on why viewers won't expect this.
 - **0–2s Hook**: Punchy opening visual + 1-sentence hook.
 - **Date / Era Progression**: e.g., `MAY 1812` → `NOV 1812`

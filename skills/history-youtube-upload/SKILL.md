@@ -59,6 +59,7 @@ If client credentials and tokens are already configured, skip directly to **Step
 
 - **Unverified ("Testing") Apps Lock Uploads to `private`**: If your Google Cloud OAuth consent screen has not completed Google's verification/audit process, YouTube automatically locks all API-uploaded videos to **`private`** regardless of the requested status (`--privacy private` is the safe default). You can still flip visibility manually in YouTube Studio after reviewing.
 - **Daily Quota Cost (`1,600` units per upload)**: `videos.insert` consumes **`1,600` quota units** out of the standard **`10,000` units/day** free project quota (~6 uploads/day before requesting a quota increase).
+- **Multi-Video Batch Uploads (Run Sequentially From Merged Workspace)**: When uploading multiple Shorts produced in a parallel batch, run `youtube check-auth` **once** from `<mainWorkspace>` and invoke `studio-cli.mjs upload` **sequentially** (never concurrently) so OAuth token refreshes never race on `youtube-auth.json`. For batches larger than 6 videos, warn about the daily free quota and offer staggered `--publish-at <ISO-8601>` scheduling (with `--privacy private`).
 - **Shorts Eligibility Rules**:
   - Aspect ratio: **Vertical 9:16** (e.g., `1080×1920` or `720×1280`) or square `1:1`.
   - Duration: **`<= 60s` recommended** for classic Shorts (`<= 180s` max accepted by YouTube Shorts).
