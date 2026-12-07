@@ -97,6 +97,8 @@ When adding a new custom character, backdrop, or prop:
    - Register every `CharacterKind` in `CHARACTER_SPEECH_ANCHORS` (`src/assets/characters/index.ts`) and `getCharacterSpeechAnchor(...)` for type/schema completeness, **but do NOT place speech or thought bubbles above characters in scenes** — display all narration and character dialogue exclusively in bottom-center kinetic `#FFD426` `subtitles[]` alongside `isSpeaking` (`8 FPS` mouth sync).
 6. **Hero-Scale Proportions on `540×960`**:
    - Design characters around ground-feet origin `(0, 0)` spanning `~130–145px` local height so foreground heroes render at **`38%–48%` of stage height (`~360–460px` tall at `scale: 2.8–3.3`)**, reaching ~3/4 the height of 4-drawer filing cabinets, and foreground 3-soldier squads render at `36%–45%` height (`scale: 2.5–3.0`) spanning `75%–88%` of stage width. Keep desks waist-high and cabinets placed cleanly along side/rear walls so foreground actors stay unobstructed.
+7. **Visual Faction Cohesion for Group Comparisons**:
+   - Whenever building or styling characters, squads, or crowd formations for two+ competing groups/factions (e.g., Romans vs. Greeks, Sparta vs. Athens, Union vs. Confederacy), ensure every unit in Group A shares unmistakable unifying visual characteristics (`uniformColor` / armor palette, `helmetStyle` / headgear silhouette, `flagCode` patches/emblems, and shield/prop style) that clearly contrast with Group B at a glance.
 
 ---
 

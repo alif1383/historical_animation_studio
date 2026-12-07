@@ -82,6 +82,9 @@ import { TOKENS, svgUrl } from '../theme/tokens';
    - Keep historical battle, duel, musket, or cannonball mishaps punchy, funny, clearly readable in silhouette, and safe for YouTube Shorts without graphic gore:
      - **On Characters (`CharacterNode` / `NodeKeyframe`)**: Set `censoredImpact?: CensoredImpactKind` (`'none' | 'head_blur' | 'torso_blur' | 'mosaic_head'`) to apply frosted `#censor-blur` impact puffs or mosaic censor overlays directly onto `soldier`, `officer`, or `leader`.
      - **Standalone Prop (`PropKind: 'censor_patch'`)**: Place `variant: 'blur_splat' | 'mosaic_grid' | 'censored_bar'` (with optional `text`, default `'CENSORED'`) at impact coordinates or animated mid-beat via timeline `visible`/`scale`/`rotate`.
+8. **Visual Faction Cohesion for Group Comparisons & Snappy Cut Pacing**:
+   - Whenever staging or comparing two+ groups/factions (e.g., Romans vs. Greeks, Sparta vs. Athens, Union vs. Confederacy), maintain strict visual faction cohesion: every character in Group A must share unmistakable unifying visual characteristics (`uniformColor`, `helmetStyle`, `flagCode` emblems, shield/prop style, aligned with map `countryColors`) that contrast sharply with Group B at a glance.
+   - Keep inter-clip audio gaps ultra-tight (`~0.05–0.15s`) and act-cut buffers snappy (`~0.10–0.25s` after the final spoken word) so cuts land with zero dead air.
 
 ---
 
