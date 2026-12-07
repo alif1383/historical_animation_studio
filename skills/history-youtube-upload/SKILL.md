@@ -10,7 +10,8 @@ Use this skill whenever the user wants to **configure YouTube OAuth credentials*
 The uploader uses **only Node.js built-ins + global `fetch`** (zero npm dependencies) and runs via Antigravity's `agy-node`.
 
 > [!IMPORTANT]
-> **Zero Secrets in the Repository**: Client credentials and OAuth tokens are stored **outside** the plugin/repo in `~/.gemini/config/animated_history_studio/youtube-auth.json` (overridable via `HISTORY_STUDIO_CONFIG_DIR` or `--config-dir`, or `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET` / `YOUTUBE_REFRESH_TOKEN` / `YOUTUBE_ACCESS_TOKEN` env vars). Never commit `client_secret*.json`, `youtube-auth*.json`, or `*oauth*secret*.json`.
+> - **Proactive Post-Export Prompt**: In the **very first reply right after creating and exporting a video**, the agent proactively runs `studio-cli.mjs youtube check-auth` and asks the user whether they want to upload the Short to YouTube — and if OAuth isn't configured yet, asks if they want to add/set up YouTube Shorts upload support right now.
+> - **Zero Secrets in the Repository**: Client credentials and OAuth tokens are stored **outside** the plugin/repo in `~/.gemini/config/animated_history_studio/youtube-auth.json` (overridable via `HISTORY_STUDIO_CONFIG_DIR` or `--config-dir`, or `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET` / `YOUTUBE_REFRESH_TOKEN` / `YOUTUBE_ACCESS_TOKEN` env vars). Never commit `client_secret*.json`, `youtube-auth*.json`, or `*oauth*secret*.json`.
 
 ---
 
@@ -22,7 +23,7 @@ agy-node "<plugin-root>/skills/history-youtube-upload/scripts/youtube_upload.mjs
 agy-node scripts/studio-cli.mjs youtube check-auth --json
 ```
 
-If client credentials and tokens are already configured, skip directly to **Step 3** (`inspect` / `upload`). Otherwise, guide the user through **Step 2**.
+If client credentials and tokens are already configured, skip directly to **Step 3/4** (`inspect` / `upload`) or offer immediate Shorts upload. Otherwise, ask if the user wants to set up YouTube Shorts upload support right now and guide them through **Step 2**.
 
 ---
 
