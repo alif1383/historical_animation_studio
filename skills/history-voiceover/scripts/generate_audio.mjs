@@ -964,10 +964,19 @@ export function writePluginConfig(patch, overrideDir = null) {
     },
     updatedAt: new Date().toISOString(),
   };
-  fs.writeFileSync(cfgPath, JSON.stringify(merged, null, 2) + '\n', {
+  const tmpPath = `${cfgPath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(merged, null, 2) + '\n', {
     encoding: 'utf8',
     mode: 0o600,
   });
+  try {
+    fs.renameSync(tmpPath, cfgPath);
+  } catch {
+    fs.copyFileSync(tmpPath, cfgPath);
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {}
+  }
   return { configPath: cfgPath, config: merged };
 }
 
@@ -1342,6 +1351,9 @@ export async function synthesizeGeminiSpeech({
     .replace(/\/+$/, '')
     .replace(/\/v1beta$/i, '');
 
+  const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+  const maxAttemptsPerModel = 3;
+
   for (const candidateModel of candidateModels) {
     const payload = buildGeminiTtsRequest({
       text,
@@ -1354,50 +1366,63 @@ export async function synthesizeGeminiSpeech({
     });
 
     const endpoint = `${cleanBaseUrl}/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`;
-    try {
-      const resp = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify(payload),
-      });
+    for (let attempt = 1; attempt <= maxAttemptsPerModel; attempt++) {
+      try {
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify(payload),
+        });
 
-      if (!resp.ok) {
-        const errText = await resp.text();
-        lastError = new Error(
-          `Gemini TTS API HTTP ${resp.status} (${candidateModel}): ${errText.slice(0, 400)}`
-        );
-        // If 404 or model not supported, try next model in fallback chain
-        if (resp.status === 404 || resp.status === 400) {
-          continue;
+        if (!resp.ok) {
+          const errText = await resp.text();
+          lastError = new Error(
+            `Gemini TTS API HTTP ${resp.status} (${candidateModel}): ${errText.slice(0, 400)}`
+          );
+          // Retry transient rate limits / server hiccups with jittered exponential backoff
+          if (RETRYABLE_STATUSES.has(resp.status) && attempt < maxAttemptsPerModel) {
+            const retryAfterSec = Number(resp.headers?.get?.('retry-after'));
+            const waitMs =
+              Number.isFinite(retryAfterSec) && retryAfterSec > 0 && retryAfterSec <= 15
+                ? retryAfterSec * 1000
+                : 800 * 2 ** (attempt - 1) + Math.floor(Math.random() * 400);
+            await new Promise((resolve) => setTimeout(resolve, waitMs));
+            continue;
+          }
+          // If 404 or model not supported, try next model in fallback chain
+          if (resp.status === 404 || resp.status === 400) {
+            break;
+          }
+          throw lastError;
         }
-        throw lastError;
-      }
 
-      const json = await resp.json();
-      const parts = json?.candidates?.[0]?.content?.parts || [];
-      const audioPart = parts.find(
-        (p) => p?.inlineData?.data || p?.inline_data?.data
-      );
-      const inlineData = audioPart?.inlineData || audioPart?.inline_data;
-
-      if (!inlineData?.data) {
-        throw new Error(
-          `Gemini TTS response from ${candidateModel} did not contain inline audio data.`
+        const json = await resp.json();
+        const parts = json?.candidates?.[0]?.content?.parts || [];
+        const audioPart = parts.find(
+          (p) => p?.inlineData?.data || p?.inline_data?.data
         );
-      }
+        const inlineData = audioPart?.inlineData || audioPart?.inline_data;
 
-      const mimeType = inlineData.mimeType || inlineData.mime_type || 'audio/wav';
-      const wavBuffer = decodeGeminiAudioToWavBuffer(inlineData.data, mimeType);
-      return {
-        wavBuffer,
-        modelUsed: candidateModel,
-        mimeType,
-      };
-    } catch (err) {
-      lastError = err;
+        if (!inlineData?.data) {
+          throw new Error(
+            `Gemini TTS response from ${candidateModel} did not contain inline audio data.`
+          );
+        }
+
+        const mimeType = inlineData.mimeType || inlineData.mime_type || 'audio/wav';
+        const wavBuffer = decodeGeminiAudioToWavBuffer(inlineData.data, mimeType);
+        return {
+          wavBuffer,
+          modelUsed: candidateModel,
+          mimeType,
+        };
+      } catch (err) {
+        lastError = err;
+        break;
+      }
     }
   }
 

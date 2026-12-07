@@ -23,7 +23,21 @@
  *    open folder is not a History Studio project), automatically copy the full
  *    `<plugin-root>/engine/` into `<appDataDir>/brain/<conversation-id>/scratch/animated-history-studio`
  *    so each conversation has its own 100% isolated workspace.
- * 5. Asset Promotion Mode (`--promote-from <workspace>`):
+ * 5. Isolated Multi-Video Slot Mode (`--slot <slug>`):
+ *    Creates or reuses an isolated per-video engine directory under
+ *    `<appDataDir>/brain/<conversation-id>/scratch/animated-history-studio-slots/<slug>`
+ *    (or explicit `--scratch <dir>`), seeded from `--workspace <dir>` when it is
+ *    already a valid engine root, or from `<plugin-root>/engine/` otherwise.
+ *    This lets N parallel `history-video-director` subagents build and export
+ *    independent videos simultaneously with zero file collisions.
+ * 6. Non-Destructive Multi-Video Collection (`--collect-from <slotDir>` repeatable):
+ *    Collects new leaf files (`src/`, `public/`, `scripts/sfx/`, `tests/`,
+ *    `exports/`, `docs/`) from one or more isolated slot workspaces back into
+ *    `--workspace <mainWorkspace>` without overwriting existing differing files.
+ *    Modified shared barrels/registries/docs are reported in
+ *    `shared_files_to_wire[]` and unexpected differing non-barrel files in
+ *    `conflicts[]` for clean orchestrator integration.
+ * 7. Asset Promotion Mode (`--promote-from <workspace>`):
  *    Promotes created characters, props, scenes, audio files, SFX modules, map
  *    data, docs, and tests back into `<plugin-root>/engine/` and syncs docs
  *    into `skills/history-audio`, `skills/history-voiceover`, and `skills/history-map`.
@@ -46,6 +60,37 @@ const BUNDLED_ENGINE_DIR = isEngineRoot(path.join(PLUGIN_ROOT, 'engine'))
   : PLUGIN_ROOT;
 
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'exports', '.git', '__pycache__']);
+const COLLECT_SKIP_DIRS = new Set(['node_modules', 'dist', '.git', 'vendor', '__pycache__']);
+export const COLLECT_SUBDIRS = [
+  'src',
+  'public',
+  path.join('scripts', 'sfx'),
+  'tests',
+  'exports',
+  'docs',
+];
+export const SHARED_INTEGRATION_FILES = new Set([
+  'src/engine/schema.ts',
+  'src/scenes/index.ts',
+  'src/ui/app.ts',
+  'src/main.ts',
+  'src/theme/tokens.ts',
+  'src/assets/index.ts',
+  'src/assets/characters/index.ts',
+  'src/assets/characters/types.ts',
+  'src/assets/characters/shared.ts',
+  'src/assets/backdrops/index.ts',
+  'src/assets/backdrops/types.ts',
+  'src/assets/props/index.ts',
+  'src/assets/props/types.ts',
+  'src/assets/flags.ts',
+  'src/audio/sfx/index.ts',
+  'src/audio/voices.ts',
+  'scripts/sfx/index.mjs',
+  'src/map/data/worldCities.ts',
+  'src/map/mapRenderer.ts',
+  'tests/audio.test.ts',
+]);
 const PROMOTE_SUBDIRS = [
   'src',
   'public',
@@ -74,12 +119,36 @@ function hasVendorBundle(dir) {
   );
 }
 
-export function getDefaultScratchEngineDir() {
+export function sanitizeSlotSlug(slug) {
+  const raw = String(slug || '').trim().toLowerCase();
+  const cleaned = raw
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (!cleaned) {
+    throw new Error(
+      `Invalid --slot identifier "${slug}". Provide a non-empty alphanumeric or kebab-case slug.`
+    );
+  }
+  return cleaned;
+}
+
+export function getDefaultScratchEngineDir(slot = null) {
   const appDataDir =
     process.env.ANTIGRAVITY_APP_DATA_DIR ||
     path.join(os.homedir(), '.gemini', 'antigravity');
   const conversationId =
     process.env.ANTIGRAVITY_CONVERSATION_ID || 'default-session';
+  if (slot) {
+    const cleanSlot = sanitizeSlotSlug(slot);
+    return path.resolve(
+      appDataDir,
+      'brain',
+      conversationId,
+      'scratch',
+      'animated-history-studio-slots',
+      cleanSlot
+    );
+  }
   return path.resolve(
     appDataDir,
     'brain',
@@ -114,6 +183,132 @@ function copyTreeSync(srcDir, destDir, overwrite = true, copiedFiles = null) {
 
 function ensureExportsKeep(dir) {
   fs.mkdirSync(path.join(dir, 'exports'), { recursive: true });
+}
+
+function toPosixRelPath(rootDir, fullPath) {
+  return path.relative(rootDir, fullPath).split(path.sep).join('/');
+}
+
+function isSharedIntegrationFile(relPosix) {
+  return SHARED_INTEGRATION_FILES.has(relPosix) || relPosix.startsWith('docs/');
+}
+
+function filesAreIdentical(fileA, fileB) {
+  const statA = fs.statSync(fileA);
+  const statB = fs.statSync(fileB);
+  if (statA.size !== statB.size) return false;
+  return Buffer.compare(fs.readFileSync(fileA), fs.readFileSync(fileB)) === 0;
+}
+
+function walkAdditiveFiles(dir, outFiles) {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (COLLECT_SKIP_DIRS.has(entry.name)) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkAdditiveFiles(full, outFiles);
+    } else if (entry.isFile()) {
+      outFiles.push(full);
+    }
+  }
+}
+
+/**
+ * Deterministically collects new additive files (`src/`, `public/`,
+ * `scripts/sfx/`, `tests/`, `exports/`, `docs/`) from one or more isolated
+ * per-video slot workspaces back into `toWorkspace` WITHOUT ever overwriting
+ * existing differing files.
+ *
+ * - Missing in `toWorkspace`: copied cleanly into `toWorkspace` (`copied[]`).
+ * - Present & byte-identical: skipped (`skipped_identical_count`).
+ * - Present & differs:
+ *   - Known shared barrels/registries/docs -> `shared_files_to_wire[]`
+ *   - Any other file -> `conflicts[]`
+ */
+export function collectFromWorkspaces({
+  fromWorkspaces = [],
+  toWorkspace = null,
+} = {}) {
+  const sources = (Array.isArray(fromWorkspaces) ? fromWorkspaces : [fromWorkspaces])
+    .filter(Boolean)
+    .map((dir) => path.resolve(dir));
+
+  if (sources.length === 0) {
+    throw new Error('collectFromWorkspaces requires at least one --collect-from directory.');
+  }
+
+  const destRoot = path.resolve(toWorkspace || getDefaultScratchEngineDir());
+  if (!isEngineRoot(destRoot)) {
+    throw new Error(`Target workspace is not a valid History Studio engine directory: ${destRoot}`);
+  }
+
+  const copied = [];
+  let skippedIdenticalCount = 0;
+  const sharedWireMap = new Map();
+  const conflicts = [];
+  const normalizedSources = [];
+
+  for (const srcRoot of sources) {
+    if (!isEngineRoot(srcRoot)) {
+      throw new Error(`Source slot workspace is not a valid History Studio engine directory: ${srcRoot}`);
+    }
+    if (srcRoot.toLowerCase() === destRoot.toLowerCase()) {
+      continue;
+    }
+    normalizedSources.push(srcRoot);
+
+    const candidateFiles = [];
+    for (const sub of COLLECT_SUBDIRS) {
+      walkAdditiveFiles(path.join(srcRoot, sub), candidateFiles);
+    }
+
+    for (const srcFile of candidateFiles) {
+      const relPosix = toPosixRelPath(srcRoot, srcFile);
+      const destFile = path.join(destRoot, ...relPosix.split('/'));
+
+      if (!fs.existsSync(destFile)) {
+        fs.mkdirSync(path.dirname(destFile), { recursive: true });
+        fs.copyFileSync(srcFile, destFile);
+        copied.push({
+          from: srcRoot,
+          relPath: relPosix,
+          destPath: destFile,
+        });
+      } else if (filesAreIdentical(srcFile, destFile)) {
+        skippedIdenticalCount += 1;
+      } else if (isSharedIntegrationFile(relPosix)) {
+        let entry = sharedWireMap.get(relPosix);
+        if (!entry) {
+          entry = {
+            relPath: relPosix,
+            targetPath: destFile,
+            sources: [],
+          };
+          sharedWireMap.set(relPosix, entry);
+        }
+        entry.sources.push({ from: srcRoot, sourcePath: srcFile });
+      } else {
+        conflicts.push({
+          relPath: relPosix,
+          existingPath: destFile,
+          incomingPath: srcFile,
+          from: srcRoot,
+        });
+      }
+    }
+  }
+
+  ensureExportsKeep(destRoot);
+
+  return {
+    target_workspace: destRoot,
+    from_workspaces: normalizedSources,
+    copied_count: copied.length,
+    copied,
+    skipped_identical_count: skippedIdenticalCount,
+    shared_files_to_wire: Array.from(sharedWireMap.values()),
+    conflicts,
+  };
 }
 
 /**
@@ -198,6 +393,7 @@ export function resolveEngine({
   scaffold = false,
   inPlace = false,
   scratchDir = null,
+  slot = null,
 } = {}) {
   if (!isEngineRoot(BUNDLED_ENGINE_DIR)) {
     throw new Error(`Bundled engine not found at ${BUNDLED_ENGINE_DIR}`);
@@ -217,6 +413,42 @@ export function resolveEngine({
   const isCandidateBundled =
     candidateWorkspace.toLowerCase() === BUNDLED_ENGINE_DIR.toLowerCase() ||
     candidateWorkspace.toLowerCase() === PLUGIN_ROOT.toLowerCase();
+
+  if (slot) {
+    const cleanSlot = sanitizeSlotSlug(slot);
+    const targetSlotDir = scratchDir
+      ? path.resolve(scratchDir)
+      : getDefaultScratchEngineDir(cleanSlot);
+    const seedDir =
+      !isCandidateBundled && isEngineRoot(candidateWorkspace)
+        ? candidateWorkspace
+        : BUNDLED_ENGINE_DIR;
+
+    if (targetSlotDir.toLowerCase() === seedDir.toLowerCase()) {
+      throw new Error(
+        `Isolated slot directory cannot match seed workspace directory: ${targetSlotDir}`
+      );
+    }
+
+    const alreadyScaffoldedInSlot = isEngineRoot(targetSlotDir);
+    copyTreeSync(seedDir, targetSlotDir, !alreadyScaffoldedInSlot || scaffold);
+    if (seedDir !== BUNDLED_ENGINE_DIR && !hasVendorBundle(targetSlotDir)) {
+      copyTreeSync(BUNDLED_ENGINE_DIR, targetSlotDir, false);
+    }
+    ensureExportsKeep(targetSlotDir);
+
+    return {
+      engine_dir: targetSlotDir,
+      source:
+        alreadyScaffoldedInSlot && !scaffold
+          ? 'isolated_slot'
+          : 'scaffolded_to_isolated_slot',
+      slot: cleanSlot,
+      seed_dir: seedDir,
+      bundled_engine_dir: BUNDLED_ENGINE_DIR,
+      vendor_ready: hasVendorBundle(targetSlotDir),
+    };
+  }
 
   if (!isCandidateBundled && isEngineRoot(candidateWorkspace) && !scaffold) {
     copyTreeSync(BUNDLED_ENGINE_DIR, candidateWorkspace, !hasModularAssets(candidateWorkspace));
@@ -268,6 +500,8 @@ function main() {
   let scaffold = false;
   let inPlace = false;
   let scratchDir = null;
+  let slot = null;
+  const collectFrom = [];
   let promoteFrom = null;
   let promoteTarget = null;
   let jsonOut = false;
@@ -278,6 +512,10 @@ function main() {
       workspace = args[++i];
     } else if (a === '--scratch' && args[i + 1]) {
       scratchDir = args[++i];
+    } else if (a === '--slot' && args[i + 1]) {
+      slot = args[++i];
+    } else if (a === '--collect-from' && args[i + 1]) {
+      collectFrom.push(args[++i]);
     } else if (a === '--promote-from' && args[i + 1]) {
       promoteFrom = args[++i];
     } else if (a === '--promote-target' && args[i + 1]) {
@@ -289,6 +527,36 @@ function main() {
     } else if (a === '--json') {
       jsonOut = true;
     }
+  }
+
+  if (collectFrom.length > 0) {
+    const summary = collectFromWorkspaces({
+      fromWorkspaces: collectFrom,
+      toWorkspace: workspace || getDefaultScratchEngineDir(),
+    });
+    if (jsonOut) {
+      console.log(JSON.stringify(summary, null, 2));
+    } else {
+      console.log(
+        `Collected ${summary.copied_count} new files into ${summary.target_workspace} ` +
+          `(skipped ${summary.skipped_identical_count} identical, ` +
+          `${summary.shared_files_to_wire.length} shared file(s) to wire, ` +
+          `${summary.conflicts.length} conflict(s))`
+      );
+      if (summary.shared_files_to_wire.length > 0) {
+        console.log('Shared files to wire manually:');
+        for (const item of summary.shared_files_to_wire) {
+          console.log(`  - ${item.relPath} (modified in ${item.sources.length} slot(s))`);
+        }
+      }
+      if (summary.conflicts.length > 0) {
+        console.log('Conflicts detected (not overwritten):');
+        for (const c of summary.conflicts) {
+          console.log(`  - ${c.relPath} (from ${c.from})`);
+        }
+      }
+    }
+    return;
   }
 
   if (promoteFrom) {
@@ -306,7 +574,7 @@ function main() {
     return;
   }
 
-  const result = resolveEngine({ workspace, scaffold, inPlace, scratchDir });
+  const result = resolveEngine({ workspace, scaffold, inPlace, scratchDir, slot });
   if (jsonOut) {
     console.log(JSON.stringify(result, null, 2));
   } else {

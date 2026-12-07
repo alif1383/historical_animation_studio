@@ -650,7 +650,7 @@ async function runHeadlessExportInternal(args) {
   if (watermark) query.set('watermark', watermark);
 
   const exportUrl = `http://127.0.0.1:${port}/?${query.toString()}`;
-  const tempProfile = path.join(os.tmpdir(), `history-cli-export-${Date.now()}`);
+  const tempProfile = fs.mkdtempSync(path.join(os.tmpdir(), `history-cli-export-${process.pid}-`));
   const aspectLabel = resolution.includes('landscape') ? '16:9' : '9:16';
 
   console.log(`[export] Rendering scene="${sceneId}" (${resolution} ${aspectLabel}) in headless mode...`);
@@ -697,11 +697,16 @@ async function runHeadlessExportInternal(args) {
       browserProc.kill();
     } catch {}
     server.close();
-    setTimeout(() => {
-      try {
-        fs.rmSync(tempProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
-      } catch {}
-    }, 300);
+    try {
+      fs.rmSync(tempProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    } catch {
+      const cleanupTimer = setTimeout(() => {
+        try {
+          fs.rmSync(tempProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+        } catch {}
+      }, 300);
+      cleanupTimer.unref?.();
+    }
   }
 }
 
