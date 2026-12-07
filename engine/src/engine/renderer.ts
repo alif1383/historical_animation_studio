@@ -1,7 +1,7 @@
 import { TOKENS, svgUrl } from '../theme/tokens';
 import { applyEasing } from './clock';
 import { renderEngineDefs } from './filters';
-import type { SceneDefinition, SceneNode } from './schema';
+import type { SceneDefinition, SceneNode, WatermarkConfig } from './schema';
 import { escapeXml, round2, svgEl, svgTransform } from './svgUtils';
 import {
   EvaluatedNodeState,
@@ -23,6 +23,8 @@ export interface RenderSceneOptions {
   enableMapRelief?: boolean;
   /** Optional Shorts safe-zone debug guide overlay inside the SVG (default: false) */
   showSafeZoneOverlay?: boolean;
+  /** Optional watermark override (string shorthand, config object, or false to disable) */
+  watermark?: WatermarkConfig | string | false;
 }
 
 export interface RenderedSceneOutput {
@@ -249,6 +251,143 @@ function renderSubtitlesHud(
   );
 }
 
+export function resolveWatermarkConfig(
+  sceneWatermark: SceneDefinition['watermark'],
+  optionWatermark: RenderSceneOptions['watermark']
+): WatermarkConfig | null {
+  const raw = optionWatermark !== undefined ? optionWatermark : sceneWatermark;
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return trimmed ? { text: trimmed } : null;
+  }
+  if (raw.enabled === false) return null;
+  const trimmed = raw.text?.trim() ?? '';
+  return trimmed ? { ...raw, text: trimmed } : null;
+}
+
+function renderWatermarkHud(
+  config: WatermarkConfig,
+  width: number,
+  height: number
+): string {
+  const wm = TOKENS.watermark;
+  const position = config.position ?? wm.defaultPosition;
+  const opacity = config.opacity ?? wm.defaultOpacity;
+  const scale = config.scale ?? 1;
+  const showBadge = config.showBadge ?? true;
+  const textColor = config.textColor ?? TOKENS.colors.pureWhite;
+  const badgeColor = config.badgeColor ?? wm.badgeFill;
+  const fontSize = wm.fontSize;
+  const subtext = config.subtext?.trim();
+
+  const mainTextWidth = round2(
+    Math.max(40, Array.from(config.text).length * fontSize * 0.56)
+  );
+  const subTextWidth = subtext
+    ? round2(Array.from(subtext).length * wm.subtextFontSize * 0.56)
+    : 0;
+  const contentW = Math.max(mainTextWidth, subTextWidth);
+  const badgeW = round2(contentW + wm.paddingX * 2);
+  const badgeH = round2(
+    wm.paddingY * 2 + fontSize + (subtext ? wm.subtextFontSize + 3 : 0)
+  );
+
+  let anchorX = round2(width - (config.offsetRight ?? wm.insetRight));
+  let anchorY = round2(height - (config.offsetBottom ?? wm.offsetFromBottom));
+  let rectX = -badgeW;
+  let rectY = -round2(badgeH / 2);
+  let textX = -wm.paddingX;
+  let textAnchor: 'start' | 'end' = 'end';
+
+  if (position === 'bottom-left') {
+    anchorX = wm.insetLeft;
+    anchorY = round2(height - (config.offsetBottom ?? wm.offsetFromBottom));
+    rectX = 0;
+    rectY = -round2(badgeH / 2);
+    textX = wm.paddingX;
+    textAnchor = 'start';
+  } else if (position === 'top-left') {
+    anchorX = wm.insetLeft;
+    anchorY = wm.offsetFromTop;
+    rectX = 0;
+    rectY = 0;
+    textX = wm.paddingX;
+    textAnchor = 'start';
+  }
+
+  const mainTextY = round2(rectY + wm.paddingY + fontSize * 0.84);
+  const subTextY = round2(
+    rectY + wm.paddingY + fontSize + 3 + wm.subtextFontSize * 0.82
+  );
+
+  const children: string[] = [];
+  if (showBadge) {
+    children.push(
+      svgEl('rect', {
+        x: rectX,
+        y: rectY,
+        width: badgeW,
+        height: badgeH,
+        rx: wm.borderRadius,
+        fill: badgeColor,
+        'fill-opacity': wm.badgeFillOpacity,
+        stroke: wm.borderColor,
+        'stroke-opacity': wm.borderOpacity,
+        'stroke-width': 1,
+      })
+    );
+  }
+  children.push(
+    svgEl(
+      'text',
+      {
+        x: textX,
+        y: mainTextY,
+        'text-anchor': textAnchor,
+        'font-family': TOKENS.typography.fontFamilyBody,
+        'font-size': fontSize,
+        'font-weight': 700,
+        'letter-spacing': '0.4',
+        fill: textColor,
+      },
+      escapeXml(config.text)
+    )
+  );
+  if (subtext) {
+    children.push(
+      svgEl(
+        'text',
+        {
+          x: textX,
+          y: subTextY,
+          'text-anchor': textAnchor,
+          'font-family': TOKENS.typography.fontFamilyBody,
+          'font-size': wm.subtextFontSize,
+          'font-weight': 600,
+          fill: textColor,
+          opacity: 0.85,
+        },
+        escapeXml(subtext)
+      )
+    );
+  }
+
+  return svgEl(
+    'g',
+    {
+      id: 'hud-watermark',
+      'data-hud': 'watermark',
+      'data-watermark-position': position,
+      'data-watermark-text': config.text,
+      opacity,
+      transform: svgTransform({ x: anchorX, y: anchorY, scale }),
+      filter: svgUrl(TOKENS.filters.ids.stickerShadow),
+    },
+    children
+  );
+}
+
 function renderSafeZoneGuide(width: number, height: number): string {
   const sz = TOKENS.safeZone;
   const safeW = Math.max(0, width - sz.left - sz.right);
@@ -437,6 +576,11 @@ export function evaluateAndRenderScene(
     [...renderedNodeGroups, ...renderedSpeechBubbles]
   );
 
+  const watermarkConfig = resolveWatermarkConfig(
+    scene.watermark,
+    options.watermark
+  );
+
   const hudLayer = svgEl(
     'g',
     {
@@ -446,6 +590,7 @@ export function evaluateAndRenderScene(
     [
       renderDateStampHud(frame.dateLabel, width),
       renderSubtitlesHud(frame, width, height),
+      watermarkConfig ? renderWatermarkHud(watermarkConfig, width, height) : '',
       showSafeZoneOverlay ? renderSafeZoneGuide(width, height) : '',
     ]
   );

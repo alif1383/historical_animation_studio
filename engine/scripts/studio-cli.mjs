@@ -13,8 +13,8 @@
  *   agy-node scripts/studio-cli.mjs test [filter]
  *   agy-node scripts/studio-cli.mjs build
  *   agy-node scripts/studio-cli.mjs dev [--port 5176]
- *   agy-node scripts/studio-cli.mjs export [--scene <id>] [--resolution 1080p|720p|1080p-landscape|720p-landscape] [--footage <actId>]
- *   agy-node scripts/studio-cli.mjs upload [--scene <id> | --file <mp4>] [--resolution 1080p|720p] [--title ...] [--privacy private|unlisted|public] [--dry-run]
+ *   agy-node scripts/studio-cli.mjs export [--scene <id>] [--resolution 1080p|720p|1080p-landscape|720p-landscape] [--footage <actId>] [--watermark "<text>"]
+ *   agy-node scripts/studio-cli.mjs upload [--scene <id> | --file <mp4>] [--resolution 1080p|720p] [--watermark "<text>"] [--title ...] [--privacy private|unlisted|public] [--dry-run]
  *   agy-node scripts/studio-cli.mjs youtube <check-auth|set-client|login|logout|inspect|upload> [options]
  */
 
@@ -599,9 +599,14 @@ function getArgValue(args, flag, defaultVal = '') {
 }
 
 async function runHeadlessExportInternal(args) {
+  if (args.includes('--help') || args.includes('-h')) {
+    printUsage();
+    return { ok: true, savedPath: null };
+  }
   const sceneId = getArgValue(args, '--scene', '') || 'zimmermann-telegram';
   const resolution = getArgValue(args, '--resolution', '1080p');
   const footage = getArgValue(args, '--footage', '');
+  const watermark = getArgValue(args, '--watermark', '');
   const timeoutSec = Number(getArgValue(args, '--timeout', '180')) || 180;
 
   const browserBin = findHeadlessBrowserBinary();
@@ -611,7 +616,8 @@ async function runHeadlessExportInternal(args) {
         `Set HISTORY_BROWSER_BIN or use the Antigravity built-in browser subagent on http://localhost:${DEFAULT_PORT}/?scene=` +
         encodeURIComponent(sceneId) +
         '&auto_export=1&resolution=' +
-        encodeURIComponent(resolution)
+        encodeURIComponent(resolution) +
+        (watermark ? `&watermark=${encodeURIComponent(watermark)}` : '')
     );
     return { ok: false, savedPath: null };
   }
@@ -641,6 +647,7 @@ async function runHeadlessExportInternal(args) {
     resolution,
   });
   if (footage) query.set('footage', footage);
+  if (watermark) query.set('watermark', watermark);
 
   const exportUrl = `http://127.0.0.1:${port}/?${query.toString()}`;
   const tempProfile = path.join(os.tmpdir(), `history-cli-export-${Date.now()}`);
@@ -754,6 +761,26 @@ function inferSceneIdFromFilename(filePath) {
   return match ? match[1] : '';
 }
 
+function printUsage() {
+  console.log(`Animated History Studio CLI
+
+Commands:
+  studio-cli.mjs typecheck
+  studio-cli.mjs test [filter]
+  studio-cli.mjs build
+  studio-cli.mjs dev [--port 5176]
+  studio-cli.mjs export [--scene <id>] [--resolution 1080p|720p|1080p-landscape|720p-landscape] [--footage <actId>] [--watermark "<text>"] [--timeout <sec>]
+  studio-cli.mjs upload [--scene <id> | --file <mp4>] [options]
+  studio-cli.mjs youtube <check-auth|set-client|login|logout|inspect|upload> [options]
+
+Export options:
+  --scene <id>          Scene ID to export (default: zimmermann-telegram)
+  --resolution <res>    1080p | 720p | 1080p-landscape | 720p-landscape (default: 1080p)
+  --footage <actId>     Export only a single story act
+  --watermark "<text>"  Burn in a bottom-right watermark (or "off"/"false" to disable)
+  --timeout <sec>       Headless export timeout in seconds (default: 180)`);
+}
+
 function printUploadUsage() {
   console.log(`Usage:
   studio-cli.mjs upload [--scene <id> | --file <mp4>] [options]
@@ -764,6 +791,7 @@ Wrapper options (upload):
   --scene <id>          Scene ID to export/upload (default: zimmermann-telegram)
   --resolution <res>    1080p | 720p | 1080p-landscape | 720p-landscape (default: 1080p)
   --footage <actId>     Optional footage act filter for headless export
+  --watermark "<text>"  Burn in a bottom-right watermark during auto-export
   --timeout <sec>       Headless export timeout in seconds (default: 180)
   --skip-export         Fail instead of auto-exporting if expected .mp4 is missing
 
@@ -802,6 +830,7 @@ async function runUploadCommand(args) {
   const sceneId = explicitScene || (explicitFile ? inferSceneIdFromFilename(explicitFile) : 'zimmermann-telegram');
   const resolution = getArgValue(args, '--resolution', '1080p');
   const footage = getArgValue(args, '--footage', '');
+  const watermark = getArgValue(args, '--watermark', '');
   const timeout = getArgValue(args, '--timeout', '180');
   const skipExport = args.includes('--skip-export');
   const jsonOut = args.includes('--json');
@@ -822,6 +851,7 @@ async function runUploadCommand(args) {
     }
     const exportArgs = ['--scene', sceneId || 'zimmermann-telegram', '--resolution', resolution, '--timeout', timeout];
     if (footage) exportArgs.push('--footage', footage);
+    if (watermark) exportArgs.push('--watermark', watermark);
     const exp = await runHeadlessExportInternal(exportArgs);
     if (!exp.ok) {
       return 1;
@@ -831,7 +861,7 @@ async function runUploadCommand(args) {
     }
   }
 
-  const wrapperValueFlags = new Set(['--file', '--scene', '--resolution', '--footage', '--timeout']);
+  const wrapperValueFlags = new Set(['--file', '--scene', '--resolution', '--footage', '--watermark', '--timeout']);
   const wrapperBoolFlags = new Set(['--skip-export']);
   const forwardedArgs = [];
   for (let i = 0; i < args.length; i++) {
@@ -884,7 +914,10 @@ async function main() {
   const args = process.argv.slice(2);
   const cmd = args[0] || 'test';
 
-  if (cmd === 'typecheck') {
+  if (cmd === '--help' || cmd === '-h' || cmd === 'help') {
+    printUsage();
+    process.exit(0);
+  } else if (cmd === 'typecheck') {
     process.exit(runTypecheck() ? 0 : 1);
   } else if (cmd === 'test') {
     const filter = args[1] && !args[1].startsWith('-') ? args[1] : '';

@@ -1,6 +1,6 @@
 import { TOKENS } from '../theme/tokens';
 import { renderEngineDefs } from '../engine/filters';
-import { svgEl } from '../engine/svgUtils';
+import { escapeXml, svgEl } from '../engine/svgUtils';
 import { evaluateClock } from '../engine/clock';
 import {
   evaluateAndRenderScene,
@@ -86,7 +86,20 @@ export interface ParsedStudioParams {
   autoExportResolution: VideoExportResolution;
   enableMapRelief: boolean;
   showSafeZone: boolean;
+  watermarkText: string | null;
+  watermarkDisabled: boolean;
   canonicalQuery: string;
+}
+
+function resolveWatermarkOption(
+  watermarkText: string | null,
+  watermarkDisabled: boolean
+): string | false | undefined {
+  if (watermarkDisabled) return false;
+  if (watermarkText && watermarkText.trim().length > 0) {
+    return watermarkText.trim();
+  }
+  return undefined;
 }
 
 const VALID_RESOLUTIONS = new Set<VideoExportResolution>([
@@ -108,6 +121,7 @@ const VALID_RESOLUTIONS = new Set<VideoExportResolution>([
  *   `?resolution=1080p|720p|1080p-landscape|720p-landscape`
  *   `?relief=1|0` — toggle #map-relief shaded terrain
  *   `?safe_zone=1|0` — toggle Shorts Safe-Zone overlay
+ *   `?watermark=<text|off>` — preview/burn-in bottom-right watermark (or off/0/false to disable)
  */
 export function parseStudioUrlParams(
   search: string,
@@ -179,9 +193,27 @@ export function parseStudioUrlParams(
   const rawSafeZone = params.get('safe_zone');
   const showSafeZone = rawSafeZone === '1' || rawSafeZone === 'true';
 
-  const canonicalQuery = footageId
+  const rawWatermark = params.get('watermark');
+  let watermarkText: string | null = null;
+  let watermarkDisabled = false;
+  if (rawWatermark !== null) {
+    const trimmed = rawWatermark.trim();
+    const lower = trimmed.toLowerCase();
+    if (lower === 'off' || lower === '0' || lower === 'false') {
+      watermarkDisabled = true;
+    } else if (trimmed.length > 0) {
+      watermarkText = trimmed;
+    }
+  }
+
+  let canonicalQuery = footageId
     ? `?scene=${encodeURIComponent(scene.id)}&footage=${encodeURIComponent(footageId)}`
     : `?scene=${encodeURIComponent(scene.id)}`;
+  if (watermarkText) {
+    canonicalQuery += `&watermark=${encodeURIComponent(watermarkText)}`;
+  } else if (watermarkDisabled) {
+    canonicalQuery += '&watermark=off';
+  }
 
   return {
     scene,
@@ -193,6 +225,8 @@ export function parseStudioUrlParams(
     autoExportResolution,
     enableMapRelief,
     showSafeZone,
+    watermarkText,
+    watermarkDisabled,
     canonicalQuery,
   };
 }
@@ -429,6 +463,19 @@ export const ASSET_CATALOG_ITEMS: readonly AssetCatalogItem[] = [
       }),
   },
   {
+    id: 'cat-battlefield',
+    title: 'Outdoor Battlefield',
+    category: 'Backdrop',
+    caption: 'Open meadow, compacted dirt battleground, artillery smoke & weathered signpost.',
+    viewBox: '0 0 540 960',
+    renderInner: () =>
+      renderBackdrop({
+        kind: 'battlefield',
+        wallFlagCode: 'USA',
+        wallLabel: 'PALO ALTO',
+      }),
+  },
+  {
     id: 'cat-bomber-plane',
     title: 'Allied Twin-Engine Bomber',
     category: 'Prop',
@@ -598,6 +645,10 @@ export function mountHistoryStudio(
   const renderOptions: RenderSceneOptions = {
     enableMapRelief: studioConfig.enableMapRelief,
     showSafeZoneOverlay: studioConfig.showSafeZone,
+    watermark: resolveWatermarkOption(
+      studioConfig.watermarkText,
+      studioConfig.watermarkDisabled
+    ),
   };
 
   const characterStateOverrides = new Map<string, AssetCatalogState>();
@@ -700,6 +751,15 @@ export function mountHistoryStudio(
               <option value="1080p-landscape">${VIDEO_RESOLUTION_PRESETS['1080p-landscape'].label}</option>
               <option value="720p-landscape">${VIDEO_RESOLUTION_PRESETS['720p-landscape'].label}</option>
             </select>
+            <input
+              type="text"
+              id="input-watermark"
+              class="atlas-input"
+              placeholder="Watermark (@Handle)"
+              aria-label="Watermark text"
+              value="${escapeXml(studioConfig.watermarkDisabled ? 'off' : (studioConfig.watermarkText ?? ''))}"
+              style="flex: 0 1 165px; min-width: 130px; padding: 5px 9px; font-size: 0.78rem;"
+            />
             <button class="btn btn-primary btn-sm" id="btn-download-video" type="button">⬇ Export MP4</button>
             <button class="btn btn-sm" id="btn-cancel-video" type="button" style="display: none;">✖ Cancel</button>
             <span class="badge" id="video-export-status" style="display: none;">Ready</span>
@@ -803,6 +863,7 @@ export function mountHistoryStudio(
   const btnFullscreen = container.querySelector<HTMLButtonElement>('#btn-fullscreen')!;
 
   const selectVideoRes = container.querySelector<HTMLSelectElement>('#select-video-res')!;
+  const inputWatermark = container.querySelector<HTMLInputElement>('#input-watermark')!;
   const btnDownloadVideo = container.querySelector<HTMLButtonElement>('#btn-download-video')!;
   const btnCancelVideo = container.querySelector<HTMLButtonElement>('#btn-cancel-video')!;
   const videoExportStatusEl = container.querySelector<HTMLElement>('#video-export-status')!;
@@ -1028,6 +1089,7 @@ export function mountHistoryStudio(
       activeFps,
       renderOptions.enableMapRelief ?? true,
       renderOptions.showSafeZoneOverlay ?? false,
+      JSON.stringify(renderOptions.watermark ?? ''),
     ].join('|');
 
     scrubberEl.max = String(activeScene.durationSec);
@@ -1227,8 +1289,15 @@ export function mountHistoryStudio(
     prevQuantizedTime = -1;
     renderOptions.enableMapRelief = studioConfig.enableMapRelief;
     renderOptions.showSafeZoneOverlay = studioConfig.showSafeZone;
+    renderOptions.watermark = resolveWatermarkOption(
+      studioConfig.watermarkText,
+      studioConfig.watermarkDisabled
+    );
     chkMapRelief.checked = studioConfig.enableMapRelief;
     chkSafeZone.checked = studioConfig.showSafeZone;
+    inputWatermark.value = studioConfig.watermarkDisabled
+      ? 'off'
+      : (studioConfig.watermarkText ?? '');
 
     headerTitleEl.textContent = activeScene.title;
     headerSubtitleEl.textContent = activeScene.subtitle ?? '';
@@ -1440,6 +1509,19 @@ export function mountHistoryStudio(
     renderOptions.enableMapRelief = chkMapRelief.checked;
     updateStage(true);
     renderAtlasPreview();
+  });
+
+  inputWatermark.addEventListener('input', () => {
+    const raw = inputWatermark.value.trim();
+    const lower = raw.toLowerCase();
+    if (lower === 'off' || lower === '0' || lower === 'false') {
+      renderOptions.watermark = false;
+    } else if (raw.length > 0) {
+      renderOptions.watermark = raw;
+    } else {
+      renderOptions.watermark = undefined;
+    }
+    updateStage(true);
   });
 
   // Sidebar Tabs (Inspector / World Atlas Explorer)

@@ -195,4 +195,61 @@ describe('Timeline & Smooth 30 FPS / 8 FPS Mouth Clock', () => {
     expect(evaluateSceneAtTime(mockScene, 2.5).nodes['hero'].censoredImpact).toBe('head_blur');
     expect(evaluateSceneAtTime(mockScene, 4.5).nodes['hero'].censoredImpact).toBe('torso_blur');
   });
+
+  it('stops running/marching locomotion at or just before arrival without explicit arrival state overrides', () => {
+    const runnerScene = {
+      ...ZIMMERMANN_TELEGRAM_SCENE,
+      id: 'runner-arrival-test',
+      durationSec: 4,
+      nodes: [
+        {
+          id: 'runner',
+          type: 'character' as const,
+          kind: 'soldier' as const,
+          state: 'marching' as const,
+          armPose: 'running_pump' as const,
+          zIndex: 5,
+          x: -100,
+          y: 780,
+        },
+      ],
+      timeline: [
+        {
+          nodeId: 'runner',
+          keyframes: [
+            {
+              time: 0,
+              x: -100,
+              state: 'marching' as const,
+              armPose: 'running_pump' as const,
+              easing: 'easeOutCubic' as const,
+            },
+            {
+              time: 2.0,
+              x: 270,
+              hold: true,
+            },
+          ],
+        },
+      ],
+    };
+
+    const midSprint = evaluateSceneAtTime(runnerScene, 0.8);
+    expect(midSprint.nodes['runner'].state).toBe('marching');
+    expect(midSprint.nodes['runner'].armPose).toBe('running_pump');
+
+    for (const arrivalT of [1.95, 2.0, 3.0]) {
+      const arrived = evaluateSceneAtTime(runnerScene, arrivalT);
+      expect(arrived.nodes['runner'].state, `state at t=${arrivalT}`).toBe('idle');
+      expect(arrived.nodes['runner'].armPose, `armPose at t=${arrivalT}`).toBe('relaxed');
+    }
+
+    // Verify british-officer in ZIMMERMANN_TELEGRAM_SCENE stops running_pump at arrival (t=9.8)
+    expect(evaluateSceneAtTime(ZIMMERMANN_TELEGRAM_SCENE, 8.9).nodes['british-officer'].armPose).toBe(
+      'running_pump'
+    );
+    expect(evaluateSceneAtTime(ZIMMERMANN_TELEGRAM_SCENE, 9.8).nodes['british-officer'].armPose).not.toBe(
+      'running_pump'
+    );
+  });
 });

@@ -45,6 +45,7 @@ agy-node scripts/studio-cli.mjs export --scene <sceneId> --resolution 1080p
   - `'1080p-landscape'`: **`1920 × 1080`** (`16:9` Horizontal Full HD, `8 Mbps`)
   - `'720p-landscape'`: **`1280 × 720`** (`16:9` Horizontal HD, `5 Mbps`)
 - `--footage <actId>` — Export a single story beat/act
+- `--watermark "<text>"` — Render an optional semi-transparent corner watermark (`#hud-watermark`, defaulting to `bottom-right` at `offsetFromBottom: 118` on `540×960`, clear of YouTube bottom HUD & below centered subtitles)
 - `--timeout <sec>` — Export timeout override
 
 ### How CLI Export Works
@@ -81,6 +82,7 @@ Default URL: **http://localhost:5176**
 | `?autoplay=1\|0` | `?autoplay=1` | Auto-play on mount |
 | `?safe_zone=1\|0` | `?safe_zone=1` | Show Shorts UI safe-zone overlay (`#chk-safe-zone`) |
 | `?relief=1\|0` | `?relief=1` | Toggle `#map-relief` shaded terrain (`#chk-map-relief`) |
+| `?watermark=<text>` | `?watermark=@MyHistoryChannel` | Override or set `#hud-watermark` corner text (also editable via Studio toolbar watermark input) |
 | `?auto_export=1` | `?auto_export=1&resolution=1080p` | Auto-trigger export (`document.body.dataset.exportState`) |
 | `?resolution=<preset>` | `?resolution=720p` | `1080p`, `720p`, `1080p-landscape`, `720p-landscape` |
 

@@ -49,7 +49,11 @@ export function renderHistoricalOfficer(
   );
 
   const timeSec = frameIndex / Math.max(1, fps);
-  const isRunning = armPose === 'running_pump' || state === 'marching';
+  const isRunning =
+    armPose === 'running_pump' ||
+    leftArmPose === 'running_pump' ||
+    rightArmPose === 'running_pump' ||
+    state === 'marching';
   const legSwing = isRunning ? oscillate(timeSec, 0.34, 18) : 0;
   const runBob = isRunning ? Math.abs(oscillate(timeSec, 0.34, 3)) : 0;
 

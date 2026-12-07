@@ -60,7 +60,11 @@ function renderSingleSoldier(
   );
 
   const timeSec = frameIndex / Math.max(1, fps);
-  const isMarching = state === 'marching' || armPose === 'running_pump';
+  const isMarching =
+    state === 'marching' ||
+    armPose === 'running_pump' ||
+    options.leftArmPose === 'running_pump' ||
+    options.rightArmPose === 'running_pump';
   const walkBob = isMarching
     ? Math.abs(oscillate(timeSec, 0.55, 2.8, indexOffset * 0.14))
     : 0;

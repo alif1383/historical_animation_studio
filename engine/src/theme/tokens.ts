@@ -160,6 +160,24 @@ export const TOKENS = {
     sizeBubble: 16,
     sizeStatCounter: 64,
   },
+
+  watermark: {
+    defaultPosition: 'bottom-right' as const,
+    defaultOpacity: 0.72,
+    insetRight: 22,
+    insetLeft: 24,
+    offsetFromBottom: 118, // y = 960 - 118 = 842 on 540x960: bottom-right, not too low, clear of YouTube bottom HUD & below centered subtitles
+    offsetFromTop: 26,
+    fontSize: 15,
+    subtextFontSize: 10,
+    paddingX: 11,
+    paddingY: 6,
+    borderRadius: 7,
+    badgeFill: '#0F172A',
+    badgeFillOpacity: 0.58,
+    borderColor: '#FFFFFF',
+    borderOpacity: 0.24,
+  },
 } as const;
 
 export type ThemeTokens = typeof TOKENS;

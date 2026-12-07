@@ -23,7 +23,7 @@
 
 ---
 
-## 2. Backdrops (`BackdropKind` — 5 Stage Types)
+## 2. Backdrops (`BackdropKind` — 6 Stage Types)
 
 | `BackdropKind` | Renderer | File | Key Options |
 |---|---|---|---|
@@ -31,6 +31,7 @@
 | `'war_room_office'` | `renderWarRoomOffice` | `src/assets/backdrops/warRoomOffice.ts` | Sage-green wall & wainscoting, wooden floorboards, twin 4-drawer grey filing cabinets grouped on the right wall, upper-left Morse chalkboard (`wallLabel`), hanging wax envelopes (`showEnvelopes`), far-right wall flag (`wallFlagCode`), leaving open foreground for hero-scale figures. |
 | `'infographic_backdrop'` | `renderInfographicBackdrop` | `src/assets/backdrops/infographicBackdrop.ts` | Clean white/studio graphic stage for troop counts and scale callouts. |
 | `'diplomatic_hall'` | `renderDiplomaticHall` | `src/assets/backdrops/diplomaticHall.ts` | Wood-paneled treaty hall with framed map, treaty table, and optional `wallFlagCode`. |
+| `'battlefield'` | `renderBattlefield` | `src/assets/backdrops/battlefield.ts` | Outdoor sky/dusk (`showMoon`, `primaryColor`), rolling horizon hills & optional distant smoke plumes, grassy field (`secondaryColor`), compacted dirt battleground road, wooden fence/rocky ridge, optional `wallFlagCode` flagpole & weathered signpost (`wallLabel`). |
 | `'solid'` | `renderBackdrop` | `src/assets/backdrops/index.ts` | Full-stage solid fill (`primaryColor`). |
 
 ---
@@ -122,11 +123,28 @@ export interface CharacterActingFields {
   speechTail?: 'bottom-center' | 'bottom-left' | 'bottom-right';
 }
 
+export type WatermarkPosition = 'bottom-right' | 'bottom-left' | 'top-left';
+
+export interface WatermarkConfig {
+  enabled?: boolean;
+  text: string;
+  subtext?: string;
+  position?: WatermarkPosition; // Default: 'bottom-right' (offsetFromBottom: 118 on 540x960)
+  opacity?: number;             // Default: 0.72
+  scale?: number;
+  textColor?: ColorToken | string;
+  badgeColor?: ColorToken | string;
+  showBadge?: boolean;
+  offsetBottom?: number;
+  offsetRight?: number;
+}
+
 export interface SceneDefinition {
   id: string;
   title: string;
   subtitle?: string;
   dateLabel?: string;
+  watermark?: WatermarkConfig | string | false;
   durationSec: number;
   width?: number;           // Default: 540
   height?: number;          // Default: 960

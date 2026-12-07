@@ -37,6 +37,7 @@ import { TOKENS, svgUrl } from '../theme/tokens';
 - `TOKENS.safeZone`: `{ top: 110, bottom: 150, right: 90, left: 24 }`
 - `TOKENS.timing`: `{ fps: 30, frameDurationMs: 1000 / 30, mouthFps: 8, sampleSceneDurationSec: 24 }`
 - `TOKENS.filters.ids`: `{ mapRelief: 'map-relief', dropShadow: 'drop-shadow', stickerShadow: 'sticker-shadow', censorBlur: 'censor-blur' }`
+- `TOKENS.watermark`: `{ defaultPosition: 'bottom-right', defaultOpacity: 0.72, insetRight: 22, insetLeft: 24, offsetFromBottom: 118, offsetFromTop: 26, fontSize: 15, subtextFontSize: 10, ... }` (`y = 842` on `540×960`: bottom-right corner, clear of YouTube bottom HUD & below centered subtitles)
 - `TOKENS.colors` (including censor accents `cartoonCrimson`, `censorBar`, `censorTape`, `censorFrost`), `TOKENS.strokes`, `TOKENS.typography`
 
 ---
@@ -46,7 +47,7 @@ import { TOKENS, svgUrl } from '../theme/tokens';
 `evaluateAndRenderScene(scene, timeSec, options)` renders in strict back-to-front layers:
 1. **Stage Base**: Solid dark slate (`TOKENS.colors.slateDeep`).
 2. **Nodes Sorted by `zIndex` inside `#camera-rig`**:
-   - **Backdrops (`type: 'backdrop'`)**: `wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`, or `solid`.
+   - **Backdrops (`type: 'backdrop'`)**: `wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`, `battlefield`, or `solid`.
    - **Maps (`type: 'map'`)**: Delegated to `renderMapLayer()` (`src/map/mapRenderer.ts`) with Natural Earth 50m countries, `#map-relief` multiply shading, `customRegions`, `cities`, `regionLabels`, animated `arrows` + `traveler` icons, and `unitOverlays`.
    - **Characters (`type: 'character'`)**, **Props (`type: 'prop'`)**, and **Annotations (`type: 'annotation'`)** (passing `facingAngle`, `armPose`, `leftArmPose`, `rightArmPose`, `headTilt`, `expression`, and `censoredImpact`).
 3. **No Character Speech/Thought Bubbles — 100% Verbatim Kinetic Yellow Subtitles Only**: **Do NOT place speech or thought text bubbles (`speechText` / `speechStyle`) above characters.** Display all spoken narration and character dialogue exclusively via the bottom-center bold italic yellow (`#FFD426`) kinetic `subtitles[]` layer (`1–3` uppercase words per beat), while driving `isSpeaking: true` (`8 FPS` `mouthFrameIndex`) on speaking characters during their exact WAV window. *(Note: `renderer.ts` retains internal `CHARACTER_SPEECH_ANCHORS` / clamped bubble support solely for backward schema compatibility.)*
@@ -55,13 +56,18 @@ import { TOKENS, svgUrl } from '../theme/tokens';
    - **Top-Right Date/Era Stamp (`#hud-date-stamp`)**: Uses `activeAct.dateLabel ?? scene.dateLabel` in bold condensed uppercase white with dark outline.
    - **Bottom-Center Kinetic Shorts Subtitles (`#hud-subtitles`)**: Renders verbatim word-synced `subtitles: SubtitleCue[]` (`1–3` uppercase `#FFD426` bold italic words with `easeOutBack` pop-in above `safeZone.bottom`).
    - **Optional Safe-Zone Guide (`#hud-safe-zone`)**: Toggled via `showSafeZoneOverlay: true` or `#chk-safe-zone` in Studio UI.
+   - **Optional Corner Watermark (`#hud-watermark`)**: Configured via `scene.watermark?: WatermarkConfig | string | false` or `RenderSceneOptions.watermark` (`?watermark=<text>` / `--watermark "<text>"`), defaulting to `position: 'bottom-right'` at `offsetFromBottom: 118` (`540×960` — not too low, clear of YouTube bottom HUD & below centered subtitles; also supports `'bottom-left'` and `'top-left'`).
 
 ---
 
 ## 4. Continuity, Quick-Cut Blocking, Hero Proportions & Character Acting
 
-1. **Location-Driven Backdrops**: Whenever a beat moves to a new location or format (e.g., border map → London War Room → Atlantic map, or barracks → white infographic → Europe map), visibly switch the active `MapNode` or `BackdropNode` using `hold: true` cuts.
-2. **Quick-Cut Visual Cadence (`1.5s–3.5s`) & Action Blocking**: Never park a lone character statically talking for `> 3–4s`. Animate physical blocking (e.g., sprinting in from off-screen with `armPose: 'running_pump'` / `'holding_paper'`, whip-turning `facingAngle` from `'side_right'` → `'three_quarter_right'` → `'front'`, shifting `armPose` / `leftArmPose` / `rightArmPose`, and cutting cleanly via `hold: true` or `zoom: 1.5–1.95` camera punch-ins every `2–4s`).
+1. **Mandatory Location-Driven Background Changes & Situation-Appropriate Backdrops**:
+   - **Location-Driven Background Changes**: Whenever consecutive scenes or acts take place in different locations (e.g., castle courtyard -> dark forest, cottage interior -> village street, road -> dragon's lair, beach -> meadow, war room -> battlefield), visibly switch the active `MapNode` or `BackdropNode` (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`, `battlefield`) using `hold: true` cuts to signal the location change.
+   - **Situation-Appropriate Backdrops**: Always match the background to the situation being described — for example, when two armies are set to clash, they **MUST** be shown outdoors on a battlefield (`kind: 'battlefield'` or a regional `'map'`), **NEVER** inside a home, office, or barracks.
+2. **Quick-Cut Visual Cadence (`1.5s–3.5s`), Action Blocking & Mandatory Locomotion Stop-on-Arrival**:
+   - Never park a lone character statically talking for `> 3–4s`. Animate physical blocking (e.g., sprinting in from off-screen with `armPose: 'running_pump'` / `'holding_paper'`, whip-turning `facingAngle` from `'side_right'` → `'three_quarter_right'` → `'front'`, shifting `armPose` / `leftArmPose` / `rightArmPose`, and cutting cleanly via `hold: true` or `zoom: 1.5–1.95` camera punch-ins every `2–4s`).
+   - **Mandatory Locomotion Stop-on-Arrival Rule**: Whenever any character or moving object finishes moving to a destination (e.g., running into frame and stopping at the center), its movement animation (`state: 'marching'`, `armPose`/`leftArmPose`/`rightArmPose`: `'running_pump'`, leg/arm stride) **MUST** stop at the exact arrival moment — or slightly (`~0.1–0.2s`) before arrival — so characters **NEVER** keep running in place after reaching their destination. Always author explicit arrival keyframes (`state: 'idle'`, `armPose: 'relaxed'`) at the arrival timestamp; in addition, `timeline.ts` (`isNodeActivelyTranslating`) provides an automatic engine safeguard that downgrades `'marching'` → `'idle'` and `'running_pump'` → `'relaxed'` once translation completes (`keyframes.length > 0`).
 3. **Comedic Reaction Beats**: Include `1–2` punchy *OverSimplified*-style humor beats per Short using sudden `hold: true` reaction close-ups (`camera zoom: 1.5–1.95`), `headTilt` (`±8–14°`), expressive curved arms (`'head_scratch'`, `'facepalm'`, `'shrug'`, `'chin_think'`, `'frantic_wave'`), and comic expressions (`'deadpan_squint'`, `'squint_suspicious'`, `'skeptical'`, `'panic'`, `'awkward_sweat'`, `'facepalm_groan'`).
 4. **In-Scene Object Permanence**: Never pop characters, vehicles, or envelopes out of visibility mid-beat without an exit animation or location cut.
 5. **Hero Vertical Shorts Proportion Table (`540×960` Stage)**:
@@ -164,7 +170,7 @@ URL parameters: `?scene=<id|key>`, `?footage=<actId>`, `?t=<seconds>`, `?autopla
 
 | `zIndex` | Layer |
 |---|---|
-| `1–3` | Interior / studio backdrops (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`, `solid`) |
+| `1–3` | Interior / outdoor backdrops (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`, `battlefield`, `solid`) |
 | `4–9` | World / regional `MapNode` layers (`renderMapLayer`) |
 | `10–25` | Characters (`soldier`, `officer`, `leader`, `crowd_formation`) |
 | `26–35` | Props (`bomber_plane`, `battleship`, `explosion_burst`, `wax_envelope`, `stamp_banner`, `stat_counter`, `censor_patch`) |

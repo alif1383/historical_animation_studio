@@ -161,6 +161,7 @@ export type BackdropKind =
   | 'war_room_office'
   | 'infographic_backdrop'
   | 'diplomatic_hall'
+  | 'battlefield'
   | 'solid';
 
 export interface BackdropNode extends BaseSceneNode {
@@ -455,12 +456,30 @@ export interface AudioClipCue {
   label?: string;
 }
 
+export type WatermarkPosition = 'bottom-right' | 'bottom-left' | 'top-left';
+
+export interface WatermarkConfig {
+  enabled?: boolean;
+  text: string;
+  subtext?: string;
+  position?: WatermarkPosition;
+  opacity?: number;
+  scale?: number;
+  textColor?: ColorToken | string;
+  badgeColor?: ColorToken | string;
+  showBadge?: boolean;
+  offsetBottom?: number;
+  offsetRight?: number;
+}
+
 export interface SceneDefinition {
   id: string;
   title: string;
   subtitle?: string;
   /** Default top-right Date/Era stamp (overridden by active StoryAct.dateLabel if set) */
   dateLabel?: string;
+  /** Optional channel/brand watermark (string shorthand or config; false disables) */
+  watermark?: WatermarkConfig | string | false;
   durationSec: number;
   /** Stage width in px (defaults to TOKENS.canvas.width = 540) */
   width?: number;

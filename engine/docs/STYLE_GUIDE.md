@@ -7,6 +7,7 @@
   - Default logical canvas: **`540 × 960`** (`aspectRatio: '9 / 16'`, `viewBox: '0 0 540 960'`).
   - Export presets: `'1080p'` (`1080×1920`), `'720p'` (`720×1280`), plus horizontal `'1080p-landscape'` (`1920×1080`) and `'720p-landscape'` (`1280×720`).
   - `TOKENS.safeZone`: `{ top: 110, bottom: 150, right: 90, left: 24 }`. Keep all essential city labels, character faces, date stamps, stat counters, and kinetic subtitles inside `x: 24..450`, `y: 110..810` so YouTube Shorts / TikTok / Reels UI buttons never cover key details.
+  - `TOKENS.watermark`: Optional semi-transparent `#hud-watermark` (`WatermarkConfig | string | false`), defaulting to `position: 'bottom-right'`, `offsetFromBottom: 118` (`y = 842` on `540×960`, clear of YouTube bottom HUD & below centered subtitles; also supports `'bottom-left'` and `'top-left'`).
 
 ---
 
@@ -97,11 +98,14 @@ Always import from `TOKENS.colors` — never hardcode hex colors in scenes, maps
   - `fontFamilyBody`: `'"Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif'`
   - `fontFamilyMono`: `'"JetBrains Mono", "Consolas", "Courier New", monospace'`
   - `sizeDateStamp: 24`, `sizeSubtitle: 42`, `sizeCityLabel: 13`, `sizeRegionLabel: 18`, `sizeBubble: 16`, `sizeStatCounter: 64`.
+- **Watermark (`TOKENS.watermark`)**:
+  - `defaultPosition: 'bottom-right'`, `defaultOpacity: 0.72`, `insetRight: 22`, `insetLeft: 24`, `offsetFromBottom: 118` (`y = 842` on `540×960`), `offsetFromTop: 26`, `fontSize: 15`, `subtextFontSize: 10`, `paddingX: 11`, `paddingY: 6`, `borderRadius: 7`, `badgeFill: '#0F172A'`, `badgeFillOpacity: 0.58`, `borderColor: '#FFFFFF'`, `borderOpacity: 0.24`.
 
 ---
 
 ## 4. Continuity, Action Blocking, Comedic Beats & Hero Proportions
-- **Location-Driven Backdrops**: Switch between `map` layers and interior backdrops (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`) on every beat location jump (`hold: true` for instant comic cuts).
+- **Location-Driven Background Changes & Situation-Appropriate Backdrops**: Switch between `map` layers and scene-appropriate backdrops (`wooden_barracks`, `war_room_office`, `infographic_backdrop`, `diplomatic_hall`, `battlefield`) whenever consecutive scenes or acts take place in different locations (`hold: true` for instant comic cuts). Always match the backdrop to the situation — e.g., when two armies clash, render them outdoors on `kind: 'battlefield'` or a regional `'map'`, never inside a home, office, or barracks.
+- **Locomotion Stop-on-Arrival**: Whenever a character finishes translating to a destination, stop `state: 'marching'` / `'running_pump'` at the exact arrival moment (or `~0.1–0.2s` before arrival) via explicit `'idle'` / `'relaxed'` keyframes (reinforced by `timeline.ts`'s `isNodeActivelyTranslating` safeguard).
 - **Action Blocking & `1.5s–3.5s` Quick-Cut Cadence**: Never park a character motionless for `> 3–4s`; use physical runs/entrances, `facingAngle` turns (`front`, `three_quarter_right`, `three_quarter_left`, `side_right`, `side_left`), curved Bezier `armPose` shifts (14 poses), `headTilt`, and `1–2` comedic *OverSimplified* reaction close-ups (`deadpan_squint`, `squint_suspicious`, `panic`, `skeptical`, `facepalm_groan`, `head_scratch`, `shrug`) per Short.
 - **Stylized Censored Cartoon Violence / Comedic Blur**: Keep battle/duel/cannonball/musket mishaps clearly readable in silhouette, funny, and YouTube-safe without graphic gore using `censor_patch` (`'blur_splat' | 'mosaic_grid' | 'censored_bar'`) and `CharacterNode.censoredImpact` (`'head_blur' | 'torso_blur' | 'mosaic_head'`) with `#censor-blur`.
 - **Accurate World Maps**: Always render real geography from `src/map/` (`worldCountries`, `worldCities`, `HISTORICAL_CITIES_SUPPLEMENT`, `customRegions` in `[lat, lon][]`) rather than hand-drawing approximate country shapes.

@@ -14,7 +14,12 @@ export function svgAttrs(attrs: SvgAttrMap): string {
     if (val === true) {
       parts.push(key);
     } else {
-      parts.push(`${key}="${String(val).replace(/"/g, '&quot;')}"`);
+      const escaped = String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+      parts.push(`${key}="${escaped}"`);
     }
   }
   return parts.join(' ');

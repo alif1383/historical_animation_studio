@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderCharacter, renderProp } from '../src/assets';
 import { renderEngineDefs } from '../src/engine/filters';
 import { evaluateAndRenderScene, renderSceneToSvg } from '../src/engine/renderer';
+import { svgAttrs } from '../src/engine/svgUtils';
 import type {
   ArmPose,
   CensorPatchVariant,
@@ -239,5 +240,67 @@ describe('Crisp Vector 9:16 Renderer & Showcase Scenes', () => {
         expect(charSvg).toContain('url(#censor-blur)');
       }
     }
+  });
+
+  it('XML-escapes &, <, >, and " in svgAttrs and full rendered SVGs', () => {
+    const attrStr = svgAttrs({
+      'data-label': '1839 · TEXAS & MEXICO <1> "ALAMO"',
+      'data-num': 42,
+      hidden: false,
+    });
+    expect(attrStr).toBe(
+      'data-label="1839 · TEXAS &amp; MEXICO &lt;1&gt; &quot;ALAMO&quot;" data-num="42"'
+    );
+
+    const texasScene = {
+      ...ZIMMERMANN_TELEGRAM_SCENE,
+      id: 'texas-xml-test',
+      dateLabel: '1839 · TEXAS & MEXICO',
+      acts: [
+        {
+          id: 'act-1',
+          title: 'Texas & Mexico',
+          startTime: 0,
+          endTime: 10,
+          dateLabel: '1839 · TEXAS & MEXICO',
+          caption: 'Texas & Mexico clash',
+        },
+      ],
+      watermark: '@History & Maps <2026>',
+    };
+
+    const svg = renderSceneToSvg(texasScene, 1.0);
+    expect(svg).toContain('data-date-label="1839 · TEXAS &amp; MEXICO"');
+    expect(svg).toContain('data-watermark-text="@History &amp; Maps &lt;2026&gt;"');
+    expect(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/.test(svg)).toBe(false);
+  });
+
+  it('renders #hud-watermark in bottom-right by default with overrides and false disable', () => {
+    const baseScene = {
+      ...ZIMMERMANN_TELEGRAM_SCENE,
+      watermark: '@HistoryShorts',
+    };
+
+    const defaultSvg = renderSceneToSvg(baseScene, 6.2);
+    expect(defaultSvg).toContain('id="hud-watermark"');
+    expect(defaultSvg).toContain('data-watermark-position="bottom-right"');
+    expect(defaultSvg).toContain('data-watermark-text="@HistoryShorts"');
+    expect(defaultSvg).toContain(`translate(${540 - TOKENS.watermark.insetRight}, ${960 - TOKENS.watermark.offsetFromBottom})`);
+    expect(defaultSvg).toContain('@HistoryShorts');
+
+    const objOverride = renderSceneToSvg(baseScene, 6.2, {
+      watermark: {
+        text: 'MapLore & Co',
+        subtext: 'SHORTS',
+        position: 'bottom-left',
+        opacity: 0.9,
+      },
+    });
+    expect(objOverride).toContain('data-watermark-position="bottom-left"');
+    expect(objOverride).toContain('data-watermark-text="MapLore &amp; Co"');
+    expect(objOverride).toContain('SHORTS');
+
+    const disabledSvg = renderSceneToSvg(baseScene, 6.2, { watermark: false });
+    expect(disabledSvg).not.toContain('id="hud-watermark"');
   });
 });

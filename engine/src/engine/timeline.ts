@@ -72,6 +72,95 @@ function lerpNumber(a: number, b: number, t: number): number {
 }
 
 /**
+ * Interpolates a single numeric key across keyframes where that key is defined,
+ * so intermediate expression/speech/facing keyframes never break position motion.
+ */
+export function interpolateNumericProp<
+  T extends { time: number; hold?: boolean; easing?: EasingKind }
+>(
+  keyframes: readonly T[],
+  timeSec: number,
+  key: keyof T
+): number | undefined {
+  const filtered = keyframes.filter((kf) => typeof kf[key] === 'number');
+  if (filtered.length === 0) return undefined;
+  if (timeSec <= filtered[0].time) return filtered[0][key] as number;
+  const last = filtered[filtered.length - 1];
+  if (timeSec >= last.time) return last[key] as number;
+
+  let prev = filtered[0];
+  let next = filtered[1];
+  for (let i = 0; i < filtered.length - 1; i++) {
+    if (timeSec >= filtered[i].time && timeSec < filtered[i + 1].time) {
+      prev = filtered[i];
+      next = filtered[i + 1];
+      break;
+    }
+  }
+
+  const prevVal = prev[key] as number;
+  const nextVal = next[key] as number;
+  if (prev.hold || next.time <= prev.time) {
+    return prevVal;
+  }
+
+  const rawT = clamp01((timeSec - prev.time) / (next.time - prev.time));
+  const easedT = applyEasing(rawT, prev.easing ?? 'linear');
+  return lerpNumber(prevVal, nextVal, easedT);
+}
+
+/**
+ * Returns true only while a node is actively translating along X or Y and has not yet
+ * settled on or immediately before its destination keyframe.
+ */
+export function isNodeActivelyTranslating(
+  keyframes: readonly NodeKeyframe[],
+  timeSec: number
+): boolean {
+  const dt = 1 / 30;
+  for (const axis of ['x', 'y'] as const) {
+    const axisKfs = keyframes.filter((kf) => typeof kf[axis] === 'number');
+    if (axisKfs.length < 2) continue;
+
+    let prev: NodeKeyframe | undefined;
+    let next: NodeKeyframe | undefined;
+    for (let i = 0; i < axisKfs.length - 1; i++) {
+      if (axisKfs[i].time <= timeSec && timeSec < axisKfs[i + 1].time) {
+        prev = axisKfs[i];
+        next = axisKfs[i + 1];
+        break;
+      }
+    }
+    if (!prev || !next || prev.hold === true || next.time <= prev.time) {
+      continue;
+    }
+
+    const prevVal = prev[axis] as number;
+    const nextVal = next[axis] as number;
+    if (Math.abs(nextVal - prevVal) <= 1) {
+      continue;
+    }
+
+    const span = next.time - prev.time;
+    const easing = prev.easing ?? 'linear';
+    const rawT = clamp01((timeSec - prev.time) / span);
+    const easedT = applyEasing(rawT, easing);
+    const curVal = prevVal + (nextVal - prevVal) * easedT;
+    const remainingDist = Math.abs(nextVal - curVal);
+
+    const nextT = clamp01((Math.min(next.time, timeSec + dt) - prev.time) / span);
+    const nextValAtDt =
+      prevVal + (nextVal - prevVal) * applyEasing(nextT, easing);
+    const stepDelta = Math.abs(nextValAtDt - curVal);
+
+    if (rawT < 0.95 && remainingDist > 2.5 && stepDelta > 0.25) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Evaluates a sorted keyframe list at timestamp `timeSec`.
  * - When `prev.hold === true`, holds `prev` values strictly until `timeSec >= next.time`.
  * - Otherwise interpolates numeric properties using `prev.easing` (default `'linear'`).
@@ -247,6 +336,12 @@ function evaluateSingleNode(
 
   const interp = interpolateKeyframes(keyframes, timeSec, NODE_NUMERIC_KEYS);
   const combined: Partial<NodeKeyframe> = { ...mergedDiscrete, ...interp };
+  for (const key of NODE_NUMERIC_KEYS) {
+    const numVal = interpolateNumericProp(keyframes, timeSec, key);
+    if (numVal !== undefined) {
+      (combined as Record<keyof NodeKeyframe, unknown>)[key] = numVal;
+    }
+  }
 
   const x = combined.x ?? node.x;
   const y = combined.y ?? node.y;
@@ -256,7 +351,7 @@ function evaluateSingleNode(
   const opacity = clamp01(combined.opacity ?? node.opacity ?? 1);
   const visible = combined.visible ?? node.visible ?? true;
 
-  const state =
+  let state =
     combined.state ?? (node.type === 'character' ? node.state : undefined);
   const expression =
     combined.expression ??
@@ -264,15 +359,26 @@ function evaluateSingleNode(
   const facingAngle =
     combined.facingAngle ??
     (node.type === 'character' ? node.facingAngle : undefined);
-  const armPose =
+  let armPose =
     combined.armPose ??
     (node.type === 'character' ? node.armPose : undefined);
-  const leftArmPose =
+  let leftArmPose =
     combined.leftArmPose ??
     (node.type === 'character' ? node.leftArmPose : undefined);
-  const rightArmPose =
+  let rightArmPose =
     combined.rightArmPose ??
     (node.type === 'character' ? node.rightArmPose : undefined);
+
+  if (
+    node.type === 'character' &&
+    keyframes.length > 0 &&
+    !isNodeActivelyTranslating(keyframes, timeSec)
+  ) {
+    if (state === 'marching') state = 'idle';
+    if (armPose === 'running_pump') armPose = 'relaxed';
+    if (leftArmPose === 'running_pump') leftArmPose = 'relaxed';
+    if (rightArmPose === 'running_pump') rightArmPose = 'relaxed';
+  }
   const headTilt =
     combined.headTilt ??
     (node.type === 'character' ? node.headTilt : undefined);
