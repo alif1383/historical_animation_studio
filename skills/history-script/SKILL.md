@@ -36,7 +36,7 @@ Shorts viewers scroll away in under `2 seconds`. Never open with a slow fade-in,
 - **Mandatory Comedic / OverSimplified Humor Beats**: Every Short **MUST** include `1–2` punchy comedic beats (such as a sudden `hold: true` reaction close-up where a character reacts to an absurd historical blunder with `deadpan_squint`, `squint_suspicious`, `panic`, `skeptical`, or `facepalm_groan` + `headTilt` + `head_scratch` / `shrug` / `facepalm`).
 - **Visual Variety Every `1.5–3.5` Seconds**: Alternate rapidly between **Map Beats** (faction colors, arrows, animated planes/ships, city markers), **Interior Action/Dialogue Beats** (War Room, Diplomatic Hall, Barracks with moving/gesturing hero-scale figures), **Comedic Reaction Close-Ups**, and **Infographic Scale Beats** (`infographic_backdrop` + `crowd_formation` + `stat_counter` + tilted `stamp_banner`).
 - **Punchy Spoken Narration (`130–165` WPM)**: Write short, active, conversational sentences (`1–2` clauses per breath, zero academic filler). Let the narrator drive momentum while historical figures deliver crisp 1-sentence punchlines.
-- **Kinetic Yellow Subtitles (`1–3` Words Per Beat)**: Every narration/dialogue line must be paired with `SubtitleCue[]` (`1–3` uppercase words per flash, `#FFD426` bold italic with thick black outline) timed to the vocal cadence, kept clear of the bottom `150px` Shorts UI safe-zone.
+- **100% Verbatim Word-Synced Kinetic Yellow Subtitles (`1–3` Words Per Beat)**: Every narration/dialogue line must be paired with `SubtitleCue[]` (`1–3` uppercase words per flash, `#FFD426` bold italic with thick black outline) that **100% match the exact verbatim spoken words in order** (excluding non-verbal vocal tags like `<gasp>` / `<short pause>`). **NEVER** paraphrase, summarize into topic keywords, skip spoken words, invent unvoiced words, or show subtitles during silent gaps; time every chunk strictly inside `[clip.startTime, clip.startTime + actualWavDuration]` (weighted by word/syllable length and punctuation/`<short pause>` beats), clear of the bottom `150px` Shorts UI safe-zone.
 - **Top-Right Date/Era Stamps (`dateLabel`)**: Whenever the timeline jumps to a new date or era, set `dateLabel` (e.g., `'MARCH 1916 - FEB 1917'`, `'APRIL 6, 1917'`, `'AUGUST 1944'`) inside the top-right safe-zone (`x <= 450`, `y >= 110`).
 
 ---
@@ -68,7 +68,7 @@ For **every** speaking role, define:
 ### Script-Level Dialogue & Mouth-Sync Rules
 - **Sequential Turns by Default**: Schedule consecutive lines cleanly (`0.15–0.4s` gap). Never overlap speakers unless explicitly marked **`[INTENTIONAL OVERLAP]`**.
 - **Finish Every Line Before Cuts**: Size each beat so every spoken line completes cleanly (`+0.25–0.5s` beat before cutting) unless explicitly marked **`[INTENTIONAL CUT-OFF]`**.
-- **8 FPS On-Screen Mouth Animation & Kinetic Subtitles Only (No Speech Bubbles)**: **Do NOT place speech or thought text bubbles above characters.** Display all spoken narration and character dialogue exclusively via the bottom-center bold italic yellow (`#FFD426`) kinetic `subtitles[]` layer (`1–3` uppercase words per beat, synced to voiceover timestamps), while tagging every on-screen speaker so animators drive `isSpeaking: true` + `mouthFrameIndex` (`8 FPS`) during their exact spoken WAV window.
+- **8 FPS On-Screen Mouth Animation & 100% Verbatim Kinetic Subtitles (No Speech Bubbles)**: **Do NOT place speech or thought text bubbles above characters.** Display all spoken narration and character dialogue exclusively via the bottom-center bold italic yellow (`#FFD426`) kinetic `subtitles[]` layer (`1–3` uppercase words per beat, covering **100% of the exact verbatim spoken words in order** — never paraphrased or shown in silent gaps — timed strictly within `[clip.startTime, clip.startTime + actualWavDuration]`), while tagging every on-screen speaker so animators drive `isSpeaking: true` + `mouthFrameIndex` (`8 FPS`) during their exact spoken WAV window.
 
 ---
 
@@ -112,8 +112,8 @@ Inspect `<workspace>/docs/AUDIO_CATALOG.md` (or `skills/history-audio/references
 ### Beat 1 (`<beat-id>`, `0.0s–7.5s`) — <Location> · Date Stamp: `<DATE>`
 - **Visual & Camera**: Map zoom or backdrop (`war_room_office`), props (`stamp_banner`, `stat_counter`), `hold: true` cut at end.
 - **Narration / Dialogue** *(sequential; exact timestamps finalized after WAV generation)*:
-  1. **Narrator** → `/audio/<scene>_beat1.wav`: `"..."`
-- **Kinetic Subtitles** *(1–3 uppercase yellow words per beat)*: `["PULLED", "OUT OF", "MEXICO"]`
+  1. **Narrator** → `/audio/<scene>_beat1.wav`: `"US troops pulled out of Mexico..."`
+- **Kinetic Subtitles (100% Verbatim Only)** *(consecutive `1–3` uppercase word chunks matching every spoken word above, zero paraphrasing, zero silent-gap subtitles)*: `["US TROOPS", "PULLED OUT", "OF MEXICO"]`
 - **SFX**: `whoosh` at `0.1s`, `stamp_slam` at `5.2s`.
 ```
 
