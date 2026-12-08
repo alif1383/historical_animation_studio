@@ -35,7 +35,7 @@ If client credentials and tokens are already configured, skip directly to **Step
    - Go to **APIs & Services → OAuth consent screen** (choose **External** unless inside a Workspace org).
    - Fill in app name & support email.
    - Under **Test users**, add your own Google/YouTube account email (required while the app is in **Testing** mode).
-   - Add scopes: `https://www.googleapis.com/auth/youtube.upload` and `https://www.googleapis.com/auth/youtube.readonly`.
+   - Add scopes: `https://www.googleapis.com/auth/youtube.upload`, `https://www.googleapis.com/auth/youtube.readonly`, and `https://www.googleapis.com/auth/youtube` (enables reading schedules, uploading, and rescheduling existing videos; OAuth login sends `prompt=select_account consent` so Brand Account channels can be picked directly).
 4. **Create a Desktop App OAuth Client ID**:
    - Go to **APIs & Services → Credentials → + Create Credentials → OAuth client ID**.
    - Application type: **Desktop app** (required for `127.0.0.1` loopback redirect).
@@ -59,7 +59,10 @@ If client credentials and tokens are already configured, skip directly to **Step
 
 - **Unverified ("Testing") Apps Lock Uploads to `private`**: If your Google Cloud OAuth consent screen has not completed Google's verification/audit process, YouTube automatically locks all API-uploaded videos to **`private`** regardless of the requested status (`--privacy private` is the safe default). You can still flip visibility manually in YouTube Studio after reviewing.
 - **Daily Quota Cost (`1,600` units per upload)**: `videos.insert` consumes **`1,600` quota units** out of the standard **`10,000` units/day** free project quota (~6 uploads/day before requesting a quota increase).
-- **Multi-Video Batch Uploads (Run Sequentially From Merged Workspace)**: When uploading multiple Shorts produced in a parallel batch, run `youtube check-auth` **once** from `<mainWorkspace>` and invoke `studio-cli.mjs upload` **sequentially** (never concurrently) so OAuth token refreshes never race on `youtube-auth.json`. For batches larger than 6 videos, warn about the daily free quota and offer staggered `--publish-at <ISO-8601>` scheduling (with `--privacy private`).
+- **Multi-Video Batch Uploads & Smart Queue Scheduling (Run Sequentially From Merged Workspace)**:
+  - Always inspect existing scheduled uploads (`publishAt`) on the authenticated YouTube channel before scheduling new uploads, and invoke `studio-cli.mjs upload` **sequentially** (never concurrently) so OAuth token refreshes never race on `youtube-auth.json`.
+  - **Default Spacing & Quiet Hours**: Schedule new uploads sequentially in **2–3 hour windows** (default **3-hour cadence**) after the latest scheduled video on the channel, and **NEVER schedule any video between 12:00 AM and 7:00 AM local time** — automatically roll any overnight slot forward to **7:30 AM** the next morning (e.g., `10:30 PM` → `7:30 AM` → `10:30 AM`).
+  - For batches larger than 6 videos, warn about the daily free quota (`1,600` units/upload ≈ 6/day) and spread across days with `--publish-at <ISO-8601>` + `--privacy private`.
 - **Shorts Eligibility Rules**:
   - Aspect ratio: **Vertical 9:16** (e.g., `1080×1920` or `720×1280`) or square `1:1`.
   - Duration: **`<= 60s` recommended** for classic Shorts (`<= 180s` max accepted by YouTube Shorts).

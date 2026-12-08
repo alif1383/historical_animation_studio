@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 export const YOUTUBE_OAUTH_SCOPES = [
   'https://www.googleapis.com/auth/youtube.upload',
   'https://www.googleapis.com/auth/youtube.readonly',
+  'https://www.googleapis.com/auth/youtube',
 ];
 
 export const GOOGLE_OAUTH_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -435,7 +436,7 @@ export function buildAuthorizationUrl({
     response_type: 'code',
     scope: scopes.join(' '),
     access_type: 'offline',
-    prompt: 'consent',
+    prompt: 'select_account consent',
     state,
     code_challenge: codeChallenge,
     code_challenge_method: 'S256',

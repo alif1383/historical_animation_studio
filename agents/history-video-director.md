@@ -70,7 +70,7 @@ Once all parallel `history-video-director` subagents finish:
 4. **One Live Preview & Consolidated User Reply**:
    - Launch **ONE** `:5176` Studio dev server daemon (`IsDaemon: true`) from `<mainWorkspace>` (`agy-node scripts/studio-cli.mjs dev`) so all `N` merged videos are immediately switchable in the Scene Switcher.
    - Deliver **all `N` clickable `.mp4` links** `[<filename>.mp4](file:///<mainWorkspace>/exports/<filename>.mp4)` and per-scene live preview URLs (`http://localhost:5176/?scene=<sceneId>&autoplay=1`) in one consolidated reply.
-   - Run `agy-node scripts/studio-cli.mjs youtube check-auth` **once** and proactively offer YouTube Shorts upload (if accepted, upload videos **sequentially** from `<mainWorkspace>` to prevent OAuth token-refresh write races, noting the `1,600` units/video = ~6 uploads/day free quota).
+   - Run `agy-node scripts/studio-cli.mjs youtube check-auth` **once** and proactively offer YouTube Shorts upload (if accepted, inspect existing scheduled uploads first and upload videos **sequentially** from `<mainWorkspace>` in **2–3 hour windows**, default 3-hour cadence, **never scheduling between 12:00 AM and 7:00 AM local time** — rolling overnight slots to 7:30 AM next morning — while noting the `1,600` units/video = ~6 uploads/day free quota).
    - Ask **once** whether to promote all new reusable assets from `<mainWorkspace>` into `<plugin-root>/engine/` via `agy-node "<plugin-root>/scripts/ensure_engine.mjs" --promote-from "<mainWorkspace>"`.
 
 ---
@@ -129,7 +129,7 @@ Do **not** wait for all code to finish before creating sound, or build assets on
      - Whenever new reusable assets were created in `<workspace>`, ask the user if they want to promote them to `<plugin-root>/engine/` via `agy-node "<plugin-root>/scripts/ensure_engine.mjs" --promote-from "<workspace>"`.
 4. **YouTube Shorts Upload & OAuth Setup** (when user accepts or requests upload — load **`skills/history-youtube-upload/SKILL.md`**):
    - Check auth via `agy-node scripts/studio-cli.mjs youtube check-auth` (or guide one-time Desktop OAuth 2.0 setup + `set-client` + `login`).
-   - Inspect Shorts eligibility (`youtube inspect`) and upload via `agy-node scripts/studio-cli.mjs upload --scene <sceneId> --resolution 1080p --privacy private`, delivering `shortsUrl`, `watchUrl`, and `studioUrl`.
+   - Inspect Shorts eligibility (`youtube inspect`), check existing scheduled uploads (`publishAt`) on the channel, and upload via `agy-node scripts/studio-cli.mjs upload --scene <sceneId> --resolution 1080p --privacy private --publish-at <ISO-8601>` — spacing uploads sequentially in **2–3 hour windows** (default 3-hour cadence) and **NEVER scheduling between 12:00 AM and 7:00 AM local time** (rolling overnight slots forward to 7:30 AM next morning) — then deliver `shortsUrl`, `watchUrl`, and `studioUrl`.
 
 ---
 
