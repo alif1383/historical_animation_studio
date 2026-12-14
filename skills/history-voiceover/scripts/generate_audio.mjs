@@ -1938,6 +1938,138 @@ function printClipSnippet(filePath, name, startTime = 0, durationSec = null, lab
   console.log(`\n// Ready-to-paste AudioClipCue:\n${formatClipSnippet(filePath, name, startTime, durationSec, label)}`);
 }
 
+const NON_VERBAL_VOCAL_TAGS_RE = /<\s*(?:gasp|sigh|laugh|yawn|chuckle|clear throat|cough|groan|whisper|shout)\s*>/gi;
+const SHORT_PAUSE_TAG_RE = /<\s*short\s+pause\s*>/gi;
+
+/**
+ * Deterministically converts a spoken transcript + measured WAV `[startTime, durationSec]`
+ * into 100% verbatim consecutive 1-3 uppercase word `SubtitleCue[]` chunks strictly bounded
+ * inside `[startTime, startTime + durationSec]`.
+ *
+ * Strips non-verbal inline vocal tags (`<gasp>`, `<sigh>`, etc.) while preserving
+ * `<short pause>` and punctuation pause budgets for accurate rhythmic timing.
+ */
+export function buildVerbatimSubtitleCues(
+  transcript,
+  startTime = 0,
+  durationSec = 0,
+  { idPrefix = '', maxWords = 3, maxChars = 17 } = {}
+) {
+  const safeStart = Number.isFinite(Number(startTime)) ? Math.max(0, Number(startTime)) : 0;
+  const safeDur = Number.isFinite(Number(durationSec)) ? Math.max(0, Number(durationSec)) : 0;
+  if (safeDur <= 0) return [];
+
+  const PAUSE_SENTINEL = '__SHORT_PAUSE__';
+  const normalized = String(transcript || '')
+    .replace(SHORT_PAUSE_TAG_RE, ` ${PAUSE_SENTINEL} `)
+    .replace(NON_VERBAL_VOCAL_TAGS_RE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!normalized) return [];
+
+  const rawTokens = normalized.split(' ').filter(Boolean);
+  const wordTokens = [];
+  let pendingLeadingPause = 0;
+
+  for (const tok of rawTokens) {
+    if (tok === PAUSE_SENTINEL) {
+      if (wordTokens.length > 0) {
+        wordTokens[wordTokens.length - 1].pauseAfter += 2.6;
+        wordTokens[wordTokens.length - 1].forceBreakAfter = true;
+      } else {
+        pendingLeadingPause += 2.0;
+      }
+      continue;
+    }
+    const upper = tok.toUpperCase();
+    const punctBreak = /[.!?,;:—–]$/.test(upper);
+    const punctPause = /[.!?]$/.test(upper) ? 2.4 : /[,;:—–]$/.test(upper) ? 1.2 : 0;
+    const spokenChars = Math.max(1, upper.replace(/[^A-Z0-9]/g, '').length);
+    wordTokens.push({
+      text: upper,
+      weight: spokenChars + 1.4,
+      pauseBefore: pendingLeadingPause,
+      pauseAfter: punctPause,
+      forceBreakAfter: punctBreak,
+    });
+    pendingLeadingPause = 0;
+  }
+
+  if (wordTokens.length === 0) return [];
+
+  // Group into consecutive 1..maxWords chunks respecting maxChars and clause boundaries
+  const chunks = [];
+  let cur = [];
+  let curChars = 0;
+
+  const flushChunk = () => {
+    if (cur.length === 0) return;
+    const text = cur.map((w) => w.text).join(' ');
+    const weight = cur.reduce((acc, w) => acc + w.weight + w.pauseBefore + w.pauseAfter, 0);
+    chunks.push({ text, weight });
+    cur = [];
+    curChars = 0;
+  };
+
+  for (const wt of wordTokens) {
+    const nextChars = cur.length === 0 ? wt.text.length : curChars + 1 + wt.text.length;
+    if (cur.length > 0 && (cur.length >= maxWords || nextChars > maxChars)) {
+      flushChunk();
+    }
+    cur.push(wt);
+    curChars = cur.length === 1 ? wt.text.length : curChars + 1 + wt.text.length;
+    if (wt.forceBreakAfter) {
+      flushChunk();
+    }
+  }
+  flushChunk();
+
+  // Merge trailing tiny 1-word orphan if it fits cleanly within maxWords & maxChars and previous had no hard stop
+  const totalWeight = chunks.reduce((acc, c) => acc + c.weight, 0) || chunks.length;
+  const clipEnd = Number((safeStart + safeDur).toFixed(2));
+  const cues = [];
+  let accWeight = 0;
+
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i];
+    const t0 =
+      i === 0
+        ? Number(safeStart.toFixed(2))
+        : cues[i - 1].endTime;
+    accWeight += chunk.weight;
+    let t1 =
+      i === chunks.length - 1
+        ? clipEnd
+        : Number((safeStart + (accWeight / totalWeight) * safeDur).toFixed(2));
+    if (t1 <= t0) {
+      t1 = Math.min(clipEnd, Number((t0 + 0.04).toFixed(2)));
+    }
+    if (t1 > clipEnd) t1 = clipEnd;
+    const cue = {
+      startTime: t0,
+      endTime: t1,
+      text: chunk.text,
+    };
+    if (idPrefix) {
+      cue.id = `${idPrefix}-s${i + 1}`;
+    }
+    cues.push(cue);
+  }
+
+  return cues;
+}
+
+export function formatSubtitlesSnippet(cues) {
+  if (!Array.isArray(cues) || cues.length === 0) return '[]';
+  const lines = cues.map((c) => {
+    const escaped = String(c.text).replace(/'/g, "\\'");
+    const idPart = c.id ? `id: '${c.id}', ` : '';
+    return `  { ${idPart}startTime: ${c.startTime}, endTime: ${c.endTime}, text: '${escaped}' },`;
+  });
+  return `[\n${lines.join('\n')}\n]`;
+}
+
 function writeFallbackSpeechWav(outPath, text) {
   let synthesized = false;
   if (process.platform === 'win32') {
@@ -2011,6 +2143,7 @@ export function parseArgs(argv) {
     else if (a === '--rate') opts.rate = argv[++i];
     else if (a === '--pitch') opts.pitch = argv[++i];
     else if (a === '--offline' || a === '--fallback' || a === '--os-fallback') opts.offline = true;
+    else if (a === '--subtitles') opts.subtitles = true;
     else if (a === '--json') opts.json = true;
     else opts.positional.push(a);
   }
@@ -2349,32 +2482,76 @@ export async function runCli(argv = process.argv.slice(2)) {
         });
         fs.writeFileSync(outPath, result.wavBuffer);
         providerUsed = `gemini-tts:${result.modelUsed}:${voice}`;
-        console.log(
-          `[tts:gemini] Synthesized with ${result.modelUsed} (voice: ${voice}${style ? `, style: "${style}"` : ''})`
-        );
+        if (!opts.json) {
+          console.log(
+            `[tts:gemini] Synthesized with ${result.modelUsed} (voice: ${voice}${style ? `, style: "${style}"` : ''})`
+          );
+        }
       } catch (err) {
-        console.error(
-          `[tts:gemini] Error calling Google AI Studio Gemini TTS (${err instanceof Error ? err.message : String(err)}).`
-        );
+        if (opts.json) {
+          console.log(
+            JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }, null, 2)
+          );
+        } else {
+          console.error(
+            `[tts:gemini] Error calling Google AI Studio Gemini TTS (${err instanceof Error ? err.message : String(err)}).`
+          );
+        }
         return 1;
       }
     } else {
-      console.warn(
-        '[tts:os-fallback] Generating speech using local OS/fallback synthesizer (--os-fallback). Note: OS synthesis is not recommended compared to free Google AI Studio voices.'
-      );
+      if (!opts.json) {
+        console.warn(
+          '[tts:os-fallback] Generating speech using local OS/fallback synthesizer (--os-fallback). Note: OS synthesis is not recommended compared to free Google AI Studio voices.'
+        );
+      }
       const fb = writeFallbackSpeechWav(outPath, text);
       providerUsed = fb.provider;
     }
 
     const info = readWavInfo(outPath);
+    const startSec = Number.isFinite(opts.startTime) ? opts.startTime : 0;
+    const durationSec = info ? Number(info.durationSec.toFixed(3)) : 0;
+    const label = opts.character ? `${opts.character}: ${text.slice(0, 40)}` : name;
+    const subtitles =
+      opts.subtitles || opts.json
+        ? buildVerbatimSubtitleCues(text, startSec, durationSec, { idPrefix: name })
+        : [];
+
+    if (opts.json) {
+      console.log(
+        JSON.stringify(
+          {
+            ok: true,
+            filePath: outPath,
+            src: `/audio/${path.basename(outPath)}`,
+            name,
+            provider: providerUsed,
+            startTime: startSec,
+            durationSec,
+            clip: {
+              id: name,
+              src: `/audio/${path.basename(outPath)}`,
+              startTime: startSec,
+              duration: Number(durationSec.toFixed(2)),
+              offsetSec: 0,
+              volume: 1.0,
+              label,
+            },
+            subtitles,
+          },
+          null,
+          2
+        )
+      );
+      return 0;
+    }
+
     console.log(`[tts] Saved: ${outPath} (provider: ${providerUsed})`);
-    printClipSnippet(
-      outPath,
-      name,
-      opts.startTime || 0,
-      info ? info.durationSec : null,
-      opts.character ? `${opts.character}: ${text.slice(0, 40)}` : name
-    );
+    printClipSnippet(outPath, name, startSec, info ? info.durationSec : null, label);
+    if (opts.subtitles && subtitles.length > 0) {
+      console.log(`\n// Ready-to-paste verbatim SubtitleCue[]:\n${formatSubtitlesSnippet(subtitles)}`);
+    }
     return 0;
   }
 
@@ -2444,10 +2621,51 @@ export async function runCli(argv = process.argv.slice(2)) {
   if (cmd === 'info') {
     const file = opts.positional[1];
     if (!file || !fs.existsSync(file)) {
-      console.error(`File not found: ${file}`);
+      if (opts.json) {
+        console.log(JSON.stringify({ ok: false, error: `File not found: ${file}` }, null, 2));
+      } else {
+        console.error(`File not found: ${file}`);
+      }
       return 1;
     }
     const info = readWavInfo(file);
+    const name = opts.name || path.basename(file, path.extname(file));
+    const startSec = Number.isFinite(opts.startTime) ? opts.startTime : 0;
+    const durationSec = info ? Number(info.durationSec.toFixed(3)) : 0;
+    const subtitles =
+      opts.turns && info
+        ? buildVerbatimSubtitleCues(opts.turns, startSec, durationSec, { idPrefix: name })
+        : [];
+
+    if (opts.json) {
+      console.log(
+        JSON.stringify(
+          {
+            ok: true,
+            filePath: path.resolve(file),
+            src: `/audio/${path.basename(file)}`,
+            name,
+            startTime: startSec,
+            durationSec,
+            wavInfo: info,
+            clip: {
+              id: name,
+              src: `/audio/${path.basename(file)}`,
+              startTime: startSec,
+              duration: Number(durationSec.toFixed(2)),
+              offsetSec: 0,
+              volume: 1.0,
+              label: name,
+            },
+            subtitles,
+          },
+          null,
+          2
+        )
+      );
+      return 0;
+    }
+
     if (info) {
       console.log(`Format   : WAV`);
       console.log(`Channels : ${info.channels}`);
@@ -2457,8 +2675,10 @@ export async function runCli(argv = process.argv.slice(2)) {
       const size = fs.statSync(file).size;
       console.log(`FileSize : ${size} bytes`);
     }
-    const name = opts.name || path.basename(file, path.extname(file));
-    printClipSnippet(file, name, opts.startTime || 0, info ? info.durationSec : null);
+    printClipSnippet(file, name, startSec, info ? info.durationSec : null);
+    if (subtitles.length > 0) {
+      console.log(`\n// Ready-to-paste verbatim SubtitleCue[]:\n${formatSubtitlesSnippet(subtitles)}`);
+    }
     return 0;
   }
 

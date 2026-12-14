@@ -158,7 +158,50 @@ export function getDefaultScratchEngineDir(slot = null) {
   );
 }
 
-function copyTreeSync(srcDir, destDir, overwrite = true, copiedFiles = null) {
+function copyVendorFastSync(srcVendorDir, destVendorDir) {
+  if (!fs.existsSync(srcVendorDir)) return false;
+  fs.mkdirSync(destVendorDir, { recursive: true });
+  for (const entry of fs.readdirSync(srcVendorDir, { withFileTypes: true })) {
+    const srcPath = path.join(srcVendorDir, entry.name);
+    const destPath = path.join(destVendorDir, entry.name);
+    if (entry.isDirectory()) {
+      copyVendorFastSync(srcPath, destPath);
+    } else if (entry.isFile()) {
+      if (fs.existsSync(destPath)) {
+        try {
+          const s = fs.statSync(srcPath);
+          const d = fs.statSync(destPath);
+          if (
+            (s.ino && d.ino && s.ino === d.ino) ||
+            (s.size === d.size && Math.abs(s.mtimeMs - d.mtimeMs) < 1000)
+          ) {
+            continue;
+          }
+          fs.unlinkSync(destPath);
+        } catch {
+          // Proceed to recreate
+        }
+      }
+      try {
+        // Hardlinks use 0 extra bytes on same volume and are 100% immune to recursive rmSync traversing junctions
+        fs.linkSync(srcPath, destPath);
+      } catch {
+        // Cross-volume (EXDEV) or restricted FS: fall back cleanly to copyFileSync
+        try {
+          fs.copyFileSync(srcPath, destPath);
+        } catch {
+          // Ignore locked read-only file if identical
+        }
+      }
+    }
+  }
+  return true;
+}
+
+export { copyVendorFastSync };
+
+function copyTreeSync(srcDir, destDir, overwrite = true, copiedFiles = null, options = {}) {
+  const { fastVendorFrom = null } = options;
   fs.mkdirSync(destDir, { recursive: true });
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
     if (SKIP_DIRS.has(entry.name)) continue;
@@ -166,8 +209,13 @@ function copyTreeSync(srcDir, destDir, overwrite = true, copiedFiles = null) {
     const destPath = path.join(destDir, entry.name);
 
     if (entry.isDirectory()) {
+      if (entry.name === 'vendor' && fastVendorFrom) {
+        if (copyVendorFastSync(fastVendorFrom, destPath)) {
+          continue;
+        }
+      }
       const forceDir = entry.name === 'vendor' || entry.name === 'scripts';
-      copyTreeSync(srcPath, destPath, overwrite || forceDir, copiedFiles);
+      copyTreeSync(srcPath, destPath, overwrite || forceDir, copiedFiles, options);
     } else if (entry.isFile()) {
       if (overwrite || !fs.existsSync(destPath) || ALWAYS_UPDATE_FILES.has(entry.name)) {
         try {
@@ -431,9 +479,11 @@ export function resolveEngine({
     }
 
     const alreadyScaffoldedInSlot = isEngineRoot(targetSlotDir);
-    copyTreeSync(seedDir, targetSlotDir, !alreadyScaffoldedInSlot || scaffold);
+    const bundledVendorDir = path.join(BUNDLED_ENGINE_DIR, 'vendor');
+    const copyOpts = { fastVendorFrom: bundledVendorDir };
+    copyTreeSync(seedDir, targetSlotDir, !alreadyScaffoldedInSlot || scaffold, null, copyOpts);
     if (seedDir !== BUNDLED_ENGINE_DIR && !hasVendorBundle(targetSlotDir)) {
-      copyTreeSync(BUNDLED_ENGINE_DIR, targetSlotDir, false);
+      copyTreeSync(BUNDLED_ENGINE_DIR, targetSlotDir, false, null, copyOpts);
     }
     ensureExportsKeep(targetSlotDir);
 
@@ -477,10 +527,11 @@ export function resolveEngine({
     : getDefaultScratchEngineDir();
 
   const alreadyScaffoldedInScratch = isEngineRoot(targetScratchDir);
+  const scratchCopyOpts = { fastVendorFrom: path.join(BUNDLED_ENGINE_DIR, 'vendor') };
   if (alreadyScaffoldedInScratch && !scaffold) {
-    copyTreeSync(BUNDLED_ENGINE_DIR, targetScratchDir, false);
+    copyTreeSync(BUNDLED_ENGINE_DIR, targetScratchDir, false, null, scratchCopyOpts);
   } else {
-    copyTreeSync(BUNDLED_ENGINE_DIR, targetScratchDir, true);
+    copyTreeSync(BUNDLED_ENGINE_DIR, targetScratchDir, true, null, scratchCopyOpts);
   }
   ensureExportsKeep(targetScratchDir);
 

@@ -13,6 +13,9 @@
  *   agy-node scripts/studio-cli.mjs test [filter]
  *   agy-node scripts/studio-cli.mjs build
  *   agy-node scripts/studio-cli.mjs dev [--port 5176]
+ *   agy-node scripts/studio-cli.mjs context [--theme <tag>] [--json]
+ *   agy-node scripts/studio-cli.mjs lint [--scene <id> | --all] [--json]
+ *   agy-node scripts/studio-cli.mjs snapshot [--scene <id>] [--grid 3x2|4x2|2x2] [--times t1,t2,...] [--no-safe-zone] [--out <png>] [--json]
  *   agy-node scripts/studio-cli.mjs export [--scene <id>] [--resolution 1080p|720p|1080p-landscape|720p-landscape] [--footage <actId>] [--watermark "<text>"]
  *   agy-node scripts/studio-cli.mjs upload [--scene <id> | --file <mp4>] [--resolution 1080p|720p] [--watermark "<text>"] [--title ...] [--privacy private|unlisted|public] [--dry-run]
  *   agy-node scripts/studio-cli.mjs youtube <check-auth|set-client|login|logout|inspect|upload> [options]
@@ -343,7 +346,7 @@ const MIME_TYPES = {
 };
 
 function createStudioHttpServer(callbacks = {}) {
-  const { onExportSaved, onExportError } = callbacks;
+  const { onExportSaved, onExportError, onSnapshotSaved, snapshotOutPath } = callbacks;
   return http.createServer((req, res) => {
     const parsedUrl = new URL(req.url || '/', 'http://localhost');
     const pathname = decodeURIComponent(parsedUrl.pathname);
@@ -464,6 +467,203 @@ function createStudioHttpServer(callbacks = {}) {
         } catch (err) {
           res.writeHead(500, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }));
+        }
+      });
+      return;
+    }
+
+    // 1d. GET /__studio/snapshot-page & POST /__studio/save-snapshot (1-image QA contact sheet)
+    if (req.method === 'GET' && pathname === '/__studio/snapshot-page') {
+      const html = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Studio Snapshot</title></head>
+<body style="margin:0;background:#0F172A;">
+<script type="module">
+import { SCENE_REGISTRY } from '/src/ui/app.ts';
+import { evaluateAndRenderScene } from '/src/engine/renderer.ts';
+
+async function rasterizeSvg(svgMarkup, width, height) {
+  const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = new Image();
+    img.decoding = 'async';
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('SVG failed to rasterize (invalid XML or attribute)'));
+      img.src = url;
+    });
+    const c = document.createElement('canvas');
+    c.width = width;
+    c.height = height;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, width, height);
+    return c;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function pickRepresentativeTimes(scene, count) {
+  const dur = Math.max(0.2, Number(scene.durationSec || 10));
+  const acts = Array.isArray(scene.acts) ? scene.acts : [];
+  if (acts.length === 0) {
+    return Array.from({ length: count }, (_, i) =>
+      Number(((dur * (i + 0.5)) / count).toFixed(2))
+    );
+  }
+  const chosen = [];
+  if (acts.length >= count) {
+    for (let i = 0; i < count; i++) {
+      const idx = Math.min(acts.length - 1, Math.floor((i * acts.length) / count));
+      const a = acts[idx];
+      const mid = (Number(a.startTime || 0) + Number(a.endTime || dur)) / 2;
+      chosen.push(Number(Math.min(dur - 0.05, Math.max(0.05, mid)).toFixed(2)));
+    }
+    return chosen;
+  }
+  // Allocate slots proportionally across acts (at least 1 per act)
+  const slotsPerAct = acts.map(() => 1);
+  let remaining = count - acts.length;
+  const actDurs = acts.map((a) => Math.max(0.1, Number(a.endTime || dur) - Number(a.startTime || 0)));
+  while (remaining > 0) {
+    let bestIdx = 0;
+    let bestRatio = -1;
+    for (let i = 0; i < acts.length; i++) {
+      const ratio = actDurs[i] / slotsPerAct[i];
+      if (ratio > bestRatio) {
+        bestRatio = ratio;
+        bestIdx = i;
+      }
+    }
+    slotsPerAct[bestIdx] += 1;
+    remaining -= 1;
+  }
+  for (let i = 0; i < acts.length; i++) {
+    const a = acts[i];
+    const s = Number(a.startTime || 0);
+    const e = Number(a.endTime || dur);
+    const n = slotsPerAct[i];
+    for (let k = 0; k < n; k++) {
+      const frac = (k + 0.5) / n;
+      const t = s + (e - s) * frac;
+      chosen.push(Number(Math.min(dur - 0.05, Math.max(0.05, t)).toFixed(2)));
+    }
+  }
+  return chosen.slice(0, count).sort((a, b) => a - b);
+}
+
+(async () => {
+  try {
+    const q = new URLSearchParams(location.search);
+    const sceneKey = q.get('scene') || 'zimmermann-telegram';
+    const scene = SCENE_REGISTRY[sceneKey];
+    if (!scene) throw new Error('Scene not found in SCENE_REGISTRY: ' + sceneKey);
+
+    const gridStr = (q.get('grid') || '3x2').toLowerCase();
+    const gm = gridStr.match(/^(\\d+)x(\\d+)$/);
+    const cols = gm ? Math.max(1, Math.min(5, Number(gm[1]))) : 3;
+    const rows = gm ? Math.max(1, Math.min(4, Number(gm[2]))) : 2;
+    const total = cols * rows;
+    const showSafeZone = q.get('safe_zone') !== '0';
+
+    const timesParam = q.get('times');
+    const times = timesParam
+      ? timesParam.split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n)).slice(0, total)
+      : pickRepresentativeTimes(scene, total);
+
+    const tileW = 360;
+    const tileH = 640;
+    const headerH = 30;
+    const pad = 8;
+    const outW = cols * tileW + (cols + 1) * pad;
+    const outH = rows * (tileH + headerH) + (rows + 1) * pad;
+
+    const sheet = document.createElement('canvas');
+    sheet.width = outW;
+    sheet.height = outH;
+    const ctx = sheet.getContext('2d');
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(0, 0, outW, outH);
+
+    for (let i = 0; i < times.length; i++) {
+      const t = times[i];
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const ox = pad + col * (tileW + pad);
+      const oy = pad + row * (tileH + headerH + pad);
+
+      const { svg, frame } = evaluateAndRenderScene(scene, t, {
+        showSafeZoneOverlay: showSafeZone,
+        enableMapRelief: true,
+      });
+      const tileCanvas = await rasterizeSvg(svg, tileW, tileH);
+
+      ctx.fillStyle = '#1E293B';
+      ctx.fillRect(ox, oy, tileW, headerH);
+      ctx.fillStyle = '#FFD426';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      const actLabel = (frame?.activeAct?.title || '').slice(0, 28);
+      ctx.fillText('t=' + t.toFixed(2) + 's  ' + actLabel, ox + 10, oy + 20);
+      ctx.drawImage(tileCanvas, ox, oy + headerH, tileW, tileH);
+    }
+
+    const pngBlob = await new Promise((resolve, reject) => {
+      sheet.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to encode snapshot PNG'))), 'image/png');
+    });
+    const resp = await fetch('/__studio/save-snapshot', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'image/png',
+        'x-snapshot-meta': JSON.stringify({ sceneId: scene.id, grid: cols + 'x' + rows, timestamps: times, width: outW, height: outH }),
+      },
+      body: pngBlob,
+    });
+    if (!resp.ok) throw new Error('Snapshot save failed HTTP ' + resp.status);
+  } catch (err) {
+    await fetch('/__studio/export-error', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: err instanceof Error ? err.message : String(err),
+    });
+  }
+})();
+</script>
+</body>
+</html>`;
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+      });
+      res.end(html);
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/__studio/save-snapshot') {
+      const chunks = [];
+      req.on('data', (chunk) => chunks.push(chunk));
+      req.on('end', () => {
+        try {
+          const buf = Buffer.concat(chunks);
+          const targetPath = snapshotOutPath || path.join(ENGINE_ROOT, 'exports', 'snapshot.png');
+          fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+          fs.writeFileSync(targetPath, buf);
+          let meta = {};
+          try {
+            meta = JSON.parse(String(req.headers['x-snapshot-meta'] || '{}'));
+          } catch {}
+          const normalizedPath = targetPath.replace(/\\/g, '/');
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, savedPath: normalizedPath }));
+          if (typeof onSnapshotSaved === 'function') {
+            onSnapshotSaved(normalizedPath, buf.length, meta);
+          }
+        } catch (err) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: String(err) }));
+          if (typeof onExportError === 'function') {
+            onExportError(String(err));
+          }
         }
       });
       return;
@@ -770,6 +970,9 @@ function printUsage() {
   console.log(`Animated History Studio CLI
 
 Commands:
+  studio-cli.mjs context [--theme <tag>] [--json]
+  studio-cli.mjs lint [--scene <id> | --all] [--json]
+  studio-cli.mjs snapshot [--scene <id>] [--grid 3x2|4x2|2x2] [--times t1,t2,...] [--no-safe-zone] [--out <png>] [--json]
   studio-cli.mjs typecheck
   studio-cli.mjs test [filter]
   studio-cli.mjs build
@@ -913,6 +1116,428 @@ async function runUploadCommand(args) {
 }
 
 // ---------------------------------------------------------------------------
+// 8. Zero-Token Compact Context (`context`), Scene Linter (`lint`) & Contact-Sheet QA (`snapshot`)
+// ---------------------------------------------------------------------------
+function parseUnionLiteralsFromSchema(schemaText, typeName) {
+  const re = new RegExp(`export\\s+type\\s+${typeName}\\s*=([\\s\\S]*?);`);
+  const m = schemaText.match(re);
+  if (!m) return [];
+  const out = [];
+  for (const hit of m[1].matchAll(/'([^']+)'/g)) {
+    out.push(hit[1]);
+  }
+  return out;
+}
+
+async function runContextCommand(args) {
+  ensureTsLoaderRegistered();
+  const theme = getArgValue(args, '--theme', '').trim().toLowerCase();
+  const schemaText = fs.readFileSync(path.join(ENGINE_ROOT, 'src', 'engine', 'schema.ts'), 'utf8');
+
+  const [tokensMod, flagsMod, sfxMod, voicesMod, scenesMod] = await Promise.all([
+    import(pathToFileURL(path.join(ENGINE_ROOT, 'src', 'theme', 'tokens.ts')).href),
+    import(pathToFileURL(path.join(ENGINE_ROOT, 'src', 'assets', 'flags.ts')).href),
+    import(pathToFileURL(path.join(ENGINE_ROOT, 'src', 'audio', 'sfx', 'index.ts')).href),
+    import(pathToFileURL(path.join(ENGINE_ROOT, 'src', 'audio', 'voices.ts')).href),
+    import(pathToFileURL(path.join(ENGINE_ROOT, 'src', 'scenes', 'index.ts')).href),
+  ]);
+
+  const allClips = Array.isArray(sfxMod.AUDIO_CLIP_CATALOG) ? sfxMod.AUDIO_CLIP_CATALOG : [];
+  const clips = theme
+    ? allClips.filter((c) => {
+        const hay = `${c.id} ${c.title} ${c.description} ${(c.themes || []).join(' ')}`.toLowerCase();
+        return hay.includes(theme);
+      })
+    : allClips;
+
+  const allPresets = Array.isArray(voicesMod.CHARACTER_VOICE_PRESET_CATALOG)
+    ? voicesMod.CHARACTER_VOICE_PRESET_CATALOG
+    : [];
+  const coreNarratorIds = new Set(['shorts_narrator', 'documentary_narrator']);
+  const presets = theme
+    ? allPresets.filter((p) => {
+        if (coreNarratorIds.has(p.character)) return true;
+        const hay = `${p.character} ${p.description || ''} ${p.accentAffinity || ''} ${(p.themes || []).join(' ')}`.toLowerCase();
+        return hay.includes(theme);
+      })
+    : allPresets;
+
+  const TOKENS = tokensMod.TOKENS;
+  const payload = {
+    stage: {
+      width: TOKENS.canvas.width,
+      height: TOKENS.canvas.height,
+      fps: TOKENS.timing.fps,
+      mouthFps: TOKENS.timing.mouthFps,
+    },
+    safeZone: TOKENS.safeZone,
+    backdrops: parseUnionLiteralsFromSchema(schemaText, 'BackdropKind'),
+    characters: parseUnionLiteralsFromSchema(schemaText, 'CharacterKind'),
+    props: parseUnionLiteralsFromSchema(schemaText, 'PropKind'),
+    helmets: parseUnionLiteralsFromSchema(schemaText, 'HelmetStyle'),
+    armPoses: parseUnionLiteralsFromSchema(schemaText, 'ArmPose'),
+    expressions: parseUnionLiteralsFromSchema(schemaText, 'CharacterExpression'),
+    proceduralSfx: parseUnionLiteralsFromSchema(schemaText, 'AudioCueKind'),
+    flagCount: Array.isArray(flagsMod.FLAG_CODES) ? flagsMod.FLAG_CODES.length : 0,
+    flags: Array.isArray(flagsMod.FLAG_CODES) ? Array.from(flagsMod.FLAG_CODES) : [],
+    audioClips: (clips.length > 0 ? clips : allClips).map((c) => ({
+      id: c.id,
+      src: c.src,
+      cat: c.category,
+      dur: c.durationSec,
+      vol: c.defaultVolume,
+    })),
+    voicePresets: (presets.length > 0 ? presets : allPresets.slice(0, 12)).map((p) => ({
+      character: p.character,
+      voice: p.voice,
+      gender: p.gender,
+      roughness: p.roughness,
+    })),
+    scenes: (scenesMod.SHOWCASE_SCENES || []).map((s) => ({
+      id: s.id,
+      dur: s.durationSec,
+      title: s.title,
+    })),
+  };
+
+  console.log(hasFlag(args, '--pretty') ? JSON.stringify(payload, null, 2) : JSON.stringify(payload));
+  return 0;
+}
+
+async function lintSingleScene(scene, { evaluateAndRenderScene, readWavInfo }) {
+  const errors = [];
+  const warnings = [];
+
+  if (!scene || typeof scene.durationSec !== 'number' || scene.durationSec <= 0) {
+    errors.push('Scene must have a positive numeric durationSec.');
+  }
+  if (!Array.isArray(scene.acts) || scene.acts.length === 0) {
+    errors.push('Scene must define at least one act in acts[].');
+  }
+  if (!Array.isArray(scene.nodes) || scene.nodes.length === 0) {
+    errors.push('Scene must define at least one node in nodes[].');
+  }
+
+  // 1. Disallow overhead speechText bubbles on character nodes/keyframes
+  for (const node of scene.nodes || []) {
+    if (node.type === 'character' && typeof node.speechText === 'string' && node.speechText.trim()) {
+      errors.push(`Character node "${node.id}" has non-empty speechText (use bottom-center yellow subtitles instead).`);
+    }
+  }
+  for (const track of scene.timeline || []) {
+    for (const kf of track.keyframes || []) {
+      if (typeof kf.speechText === 'string' && kf.speechText.trim()) {
+        errors.push(`Track "${track.nodeId}" at t=${kf.time}s sets speechText (use bottom-center yellow subtitles instead).`);
+      }
+    }
+  }
+
+  // 2. Verify audioClips exist on disk & capture voiceover windows
+  const voiceWindows = [];
+  for (const clip of scene.audioClips || []) {
+    const src = String(clip.src || '');
+    const clipStart = Number(clip.startTime || 0);
+    if (clipStart < 0) {
+      errors.push(`AudioClip "${clip.id || src}" has negative startTime=${clipStart}.`);
+    }
+    let measuredDur = null;
+    if (src.startsWith('/audio/')) {
+      const diskPath = path.join(ENGINE_ROOT, 'public', ...src.replace(/^\/+/, '').split('/'));
+      if (!fs.existsSync(diskPath)) {
+        errors.push(`Missing audio file on disk for clip "${clip.id || src}": ${diskPath}`);
+      } else {
+        const info = readWavInfo(diskPath);
+        if (info && info.durationSec > 0) {
+          measuredDur = info.durationSec;
+        }
+      }
+    }
+    const effectiveDur =
+      typeof clip.duration === 'number' && clip.duration > 0
+        ? clip.duration
+        : measuredDur || 0;
+    const isBgm = /bgm/i.test(src) || /bgm/i.test(String(clip.id || '')) || (clip.volume ?? 1) < 0.45;
+    if (!isBgm && effectiveDur > 0) {
+      voiceWindows.push({
+        id: clip.id || src,
+        start: clipStart,
+        end: clipStart + effectiveDur,
+      });
+    }
+    if (effectiveDur > 0 && clipStart + effectiveDur > scene.durationSec + 0.6) {
+      warnings.push(
+        `AudioClip "${clip.id || src}" extends past scene.durationSec (${(clipStart + effectiveDur).toFixed(2)}s > ${scene.durationSec}s).`
+      );
+    }
+  }
+
+  // 3. Subtitle hygiene: zero fillers, chunk length, and strict overlap with voiceover windows
+  const FILLER_RE = /\b(?:uh+|um+|er+|hmm+)\b/i;
+  for (const sub of scene.subtitles || []) {
+    const text = String(sub.text || '').trim();
+    if (!text) {
+      errors.push(`Empty SubtitleCue at t=${sub.startTime}s.`);
+      continue;
+    }
+    if (sub.endTime <= sub.startTime) {
+      errors.push(`SubtitleCue "${text}" has endTime <= startTime (${sub.startTime}..${sub.endTime}).`);
+    }
+    if (FILLER_RE.test(text)) {
+      errors.push(`SubtitleCue "${text}" at t=${sub.startTime}s contains forbidden filler disfluency.`);
+    }
+    const wordCount = text.split(/\s+/).filter(Boolean).length;
+    if (wordCount > 5) {
+      errors.push(`SubtitleCue "${text}" at t=${sub.startTime}s has ${wordCount} words (target 1-3 words).`);
+    } else if (wordCount > 3) {
+      warnings.push(`SubtitleCue "${text}" at t=${sub.startTime}s has ${wordCount} words (prefer 1-3 words).`);
+    }
+    if (voiceWindows.length > 0) {
+      const mid = (sub.startTime + sub.endTime) / 2;
+      const inVoice = voiceWindows.some((w) => mid >= w.start - 0.15 && mid <= w.end + 0.15);
+      if (!inVoice) {
+        errors.push(
+          `SubtitleCue "${text}" (${sub.startTime}s..${sub.endTime}s) falls inside a silent gap outside all voiceover clips.`
+        );
+      }
+    }
+  }
+
+  // 4. Stop-on-arrival sanity check for translating characters
+  const charIds = new Set((scene.nodes || []).filter((n) => n.type === 'character').map((n) => n.id));
+  for (const track of scene.timeline || []) {
+    if (!charIds.has(track.nodeId)) continue;
+    const kfs = (track.keyframes || []).slice().sort((a, b) => a.time - b.time);
+    if (kfs.length < 2) continue;
+    const moved = kfs.some((k, idx) => idx > 0 && ((k.x !== undefined && k.x !== kfs[idx - 1].x) || (k.y !== undefined && k.y !== kfs[idx - 1].y)));
+    const last = kfs[kfs.length - 1];
+    if (moved && (last.state === 'marching' || last.armPose === 'running_pump')) {
+      warnings.push(
+        `Character track "${track.nodeId}" ends at t=${last.time}s still in state="${last.state || ''}" / armPose="${last.armPose || ''}" (add explicit stop-on-arrival idle/relaxed keyframe).`
+      );
+    }
+  }
+
+  // 5. Strict SVG/XML rendering audit across sampled timestamps
+  const sampleTimes = [0];
+  for (const act of scene.acts || []) {
+    sampleTimes.push(Number(((act.startTime + act.endTime) / 2).toFixed(2)));
+  }
+  sampleTimes.push(Number(Math.max(0, scene.durationSec - 0.05).toFixed(2)));
+  const uniqueTimes = Array.from(new Set(sampleTimes)).sort((a, b) => a - b);
+  const UNESCAPED_AMP_RE = /&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)/;
+
+  for (const t of uniqueTimes) {
+    try {
+      const { svg } = evaluateAndRenderScene(scene, t);
+      if (!svg || !svg.includes('<svg')) {
+        errors.push(`evaluateAndRenderScene failed to emit <svg> root at t=${t}s.`);
+      } else {
+        if (UNESCAPED_AMP_RE.test(svg)) {
+          errors.push(`Unescaped "&" detected in rendered SVG XML at t=${t}s (breaks MP4 rasterization).`);
+        }
+        if (/\b(?:NaN|undefined)\b/.test(svg.replace(/<text[^>]*>[\s\S]*?<\/text>/g, ''))) {
+          errors.push(`NaN or undefined leaked into SVG attributes at t=${t}s.`);
+        }
+      }
+    } catch (err) {
+      errors.push(`Render crash at t=${t}s: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    sceneId: scene.id,
+    durationSec: scene.durationSec,
+    actCount: (scene.acts || []).length,
+    subtitleCount: (scene.subtitles || []).length,
+    audioClipCount: (scene.audioClips || []).length,
+    voiceoverClipCount: voiceWindows.length,
+    sampledTimestamps: uniqueTimes,
+    errors,
+    warnings,
+  };
+}
+
+async function runLintCommand(args) {
+  ensureTsLoaderRegistered();
+  const jsonOut = hasFlag(args, '--json');
+  const lintAll = hasFlag(args, '--all');
+  const sceneKey = getArgValue(args, '--scene', 'zimmermann-telegram');
+
+  const [appMod, rendererMod, genAudioMod] = await Promise.all([
+    import(pathToFileURL(path.join(ENGINE_ROOT, 'src', 'ui', 'app.ts')).href),
+    import(pathToFileURL(path.join(ENGINE_ROOT, 'src', 'engine', 'renderer.ts')).href),
+    import(pathToFileURL(path.join(ENGINE_ROOT, 'scripts', 'generate_audio.mjs')).href),
+  ]);
+
+  const targets = lintAll
+    ? appMod.getUniqueRegisteredScenes()
+    : [appMod.SCENE_REGISTRY[sceneKey]].filter(Boolean);
+
+  if (targets.length === 0) {
+    const errMsg = `Scene "${sceneKey}" not found in SCENE_REGISTRY.`;
+    if (jsonOut) {
+      console.log(JSON.stringify({ ok: false, error: errMsg }, null, 2));
+    } else {
+      console.error(`[lint] ${errMsg}`);
+    }
+    return 1;
+  }
+
+  const results = [];
+  for (const scene of targets) {
+    results.push(
+      await lintSingleScene(scene, {
+        evaluateAndRenderScene: rendererMod.evaluateAndRenderScene,
+        readWavInfo: genAudioMod.readWavInfo,
+      })
+    );
+  }
+
+  const allOk = results.every((r) => r.ok);
+  if (jsonOut) {
+    console.log(JSON.stringify(results.length === 1 ? results[0] : { ok: allOk, results }, null, 2));
+  } else {
+    for (const r of results) {
+      console.log(
+        `[lint] ${r.sceneId}: ${r.ok ? 'PASS' : 'FAIL'} (${r.durationSec}s, ${r.actCount} acts, ${r.subtitleCount} subs, ${r.audioClipCount} audio clips, ${r.errors.length} error(s), ${r.warnings.length} warning(s))`
+      );
+      for (const e of r.errors) console.error(`  ERROR: ${e}`);
+      for (const w of r.warnings) console.warn(`  WARN : ${w}`);
+    }
+  }
+  return allOk ? 0 : 1;
+}
+
+async function runSnapshotCommand(args) {
+  if (args.includes('--help') || args.includes('-h')) {
+    printUsage();
+    return 0;
+  }
+  const sceneId = getArgValue(args, '--scene', 'zimmermann-telegram');
+  const grid = getArgValue(args, '--grid', '3x2');
+  const times = getArgValue(args, '--times', '');
+  const noSafeZone = hasFlag(args, '--no-safe-zone');
+  const jsonOut = hasFlag(args, '--json');
+  const timeoutSec = Number(getArgValue(args, '--timeout', '60')) || 60;
+  const safeScene = sceneId.replace(/[^a-zA-Z0-9_-]/g, '-');
+  const outArg = getArgValue(args, '--out', '');
+  const outPath = outArg
+    ? path.resolve(outArg)
+    : path.join(ENGINE_ROOT, 'exports', `snapshot-${safeScene}.png`);
+
+  const browserBin = findHeadlessBrowserBinary();
+  if (!browserBin) {
+    const msg = 'Could not locate a local Chromium/Edge binary for snapshot contact-sheet QA.';
+    if (jsonOut) {
+      console.log(JSON.stringify({ ok: false, error: msg }, null, 2));
+    } else {
+      console.error(`[snapshot] ${msg}`);
+    }
+    return 1;
+  }
+
+  let resolveSnap;
+  let rejectSnap;
+  const snapPromise = new Promise((resolve, reject) => {
+    resolveSnap = resolve;
+    rejectSnap = reject;
+  });
+
+  const server = createStudioHttpServer({
+    snapshotOutPath: outPath,
+    onSnapshotSaved: (savedPath, sizeBytes, meta) => {
+      resolveSnap({ savedPath, sizeBytes, meta });
+    },
+    onExportError: (errMsg) => {
+      rejectSnap(new Error(errMsg));
+    },
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+
+  const query = new URLSearchParams({
+    scene: sceneId,
+    grid,
+    safe_zone: noSafeZone ? '0' : '1',
+  });
+  if (times) query.set('times', times);
+
+  const snapUrl = `http://127.0.0.1:${port}/__studio/snapshot-page?${query.toString()}`;
+  const tempProfile = fs.mkdtempSync(path.join(os.tmpdir(), `history-cli-snap-${process.pid}-`));
+
+  const browserProc = spawn(
+    browserBin,
+    [
+      '--headless=new',
+      '--no-sandbox',
+      '--remote-debugging-port=0',
+      '--no-first-run',
+      '--no-default-browser-check',
+      `--user-data-dir=${tempProfile}`,
+      snapUrl,
+    ],
+    { stdio: 'ignore' }
+  );
+
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`Snapshot timed out after ${timeoutSec}s.`));
+    }, timeoutSec * 1000);
+  });
+
+  try {
+    const { savedPath, sizeBytes, meta } = await Promise.race([snapPromise, timeoutPromise]);
+    clearTimeout(timer);
+    if (jsonOut) {
+      console.log(
+        JSON.stringify(
+          {
+            ok: true,
+            savedPath,
+            sizeBytes,
+            ...meta,
+          },
+          null,
+          2
+        )
+      );
+    } else {
+      console.log(
+        `[snapshot] Saved ${meta.grid || grid} contact sheet (${(sizeBytes / 1024).toFixed(1)} KB, timestamps: ${(meta.timestamps || []).join(', ')}s): ${savedPath}`
+      );
+    }
+    return 0;
+  } catch (err) {
+    clearTimeout(timer);
+    const msg = err instanceof Error ? err.message : String(err);
+    if (jsonOut) {
+      console.log(JSON.stringify({ ok: false, error: msg }, null, 2));
+    } else {
+      console.error(`[snapshot] Failed: ${msg}`);
+    }
+    return 1;
+  } finally {
+    try {
+      browserProc.kill();
+    } catch {}
+    server.close();
+    try {
+      fs.rmSync(tempProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    } catch {
+      const cleanupTimer = setTimeout(() => {
+        try {
+          fs.rmSync(tempProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+        } catch {}
+      }, 300);
+      cleanupTimer.unref?.();
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Entrypoint
 // ---------------------------------------------------------------------------
 async function main() {
@@ -922,6 +1547,15 @@ async function main() {
   if (cmd === '--help' || cmd === '-h' || cmd === 'help') {
     printUsage();
     process.exit(0);
+  } else if (cmd === 'context') {
+    const exitCode = await runContextCommand(args.slice(1));
+    process.exit(exitCode);
+  } else if (cmd === 'lint') {
+    const exitCode = await runLintCommand(args.slice(1));
+    process.exit(exitCode);
+  } else if (cmd === 'snapshot') {
+    const exitCode = await runSnapshotCommand(args.slice(1));
+    process.exit(exitCode);
   } else if (cmd === 'typecheck') {
     process.exit(runTypecheck() ? 0 : 1);
   } else if (cmd === 'test') {
@@ -964,7 +1598,7 @@ async function main() {
     }
   } else {
     console.error(
-      `Unknown studio-cli command: ${cmd}. Use: typecheck | test | build | dev | export | upload | youtube`
+      `Unknown studio-cli command: ${cmd}. Use: context | lint | snapshot | typecheck | test | build | dev | export | upload | youtube`
     );
     process.exit(1);
   }
