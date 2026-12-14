@@ -16,16 +16,18 @@ This skill is the turnkey runbook for verifying builds, running headless `.mp4` 
 
 ---
 
-## Step 1 — Verify Strict Typecheck, Tests & Build
+## Step 1 — Deterministic Lint, Typecheck, Tests, Build & 1-Image Contact-Sheet QA
 
 ```bash
 # Run from <workspace>
-agy-node scripts/studio-cli.mjs typecheck   # bundled vendor/typescript tsc --noEmit
-agy-node scripts/studio-cli.mjs test        # runs tests/*.test.ts via vendor/vitest-shim
-agy-node scripts/studio-cli.mjs build       # compiles production bundle into dist/
+agy-node scripts/studio-cli.mjs lint --scene <sceneId>     # 0-token XML/WAV/subtitle/stop-on-arrival validator
+agy-node scripts/studio-cli.mjs typecheck                  # bundled vendor/typescript tsc --noEmit
+agy-node scripts/studio-cli.mjs test                       # runs tests/*.test.ts via vendor/vitest-shim
+agy-node scripts/studio-cli.mjs build                      # compiles production bundle into dist/
+agy-node scripts/studio-cli.mjs snapshot --scene <sceneId> --grid 3x2 --out "<tmp>/qa.png" --json  # 1-image 6-frame QA sheet
 ```
 
-Fix any compilation or test failures before exporting.
+Inspect the single contact-sheet PNG via `read_file` (safe-zone overlay ON by default; replaces 10–16 individual screenshot reads), delete any temp QA PNG, and fix any lint/compilation/visual failures before exporting.
 
 ---
 

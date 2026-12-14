@@ -10,7 +10,7 @@ Use this skill whenever generating **historical narration**, **Shorts hooks**, *
 This skill uses Google AI Studio's **Generate Speech (Gemini TTS)** API (`gemini-3.8-flash-tts`, `gemini-3.8-flash-lite-tts`, `gemini-2.5-flash-preview-tts`, plus `/v1beta/voices`) via the bundled zero-dependency Node CLI `scripts/generate_audio.mjs`.
 
 > [!TIP]
-> **Parallel Production**: When building a scene from a `history-script` blueprint, run this voiceover worker **concurrently alongside** map, asset, scene-code, and SFX/BGM workers. Generate all `public/audio/<line>.wav` files and return each clip's **exact measured WAV duration** so the orchestrator can wire `audioClips[]`, `subtitles[]`, and `8 FPS` mouth keyframes in `src/scenes/<sceneName>.ts`.
+> **Lean Parallel Production**: Run a single **`Model: "flash"` Audio + VO Worker** concurrently while the director writes `src/scenes/<sceneName>.ts`. Pass **`--start-time <sec> --subtitles --json`** to `generate_audio.mjs tts` (or `info --text "..." --start-time <sec> --json`) to auto-generate exact measured WAV durations, `AudioClipCue`, and **100% verbatim `SubtitleCue[]`** chunks with zero manual timestamp math!
 
 ---
 
@@ -75,12 +75,14 @@ agy-node "<plugin-root>/skills/history-voiceover/scripts/generate_audio.mjs" voi
 
 ### Single-Speaker (`tts`)
 ```bash
-# Fast YouTube Shorts narrator preset (Fenrir) — tight zero-hesitation pacing
+# Fast YouTube Shorts narrator preset (Fenrir) — tight zero-hesitation pacing + auto verbatim subtitles
 agy-node "<plugin-root>/skills/history-voiceover/scripts/generate_audio.mjs" tts \
   "In March 1916, US troops chased Pancho Villa deep into Mexico." \
   --character shorts_narrator \
   --style "Crisp, tight, energetic zero-hesitation pacing with minimal pauses between words" \
   --name zimmermann_beat1 \
+  --start-time 0.2 \
+  --subtitles \
   --output "<workspace>/public/audio/zimmermann_beat1.wav"
 
 # British War-Room Officer preset (Iapetus) with custom acting direction
@@ -120,10 +122,13 @@ agy-node "<plugin-root>/skills/history-voiceover/scripts/generate_audio.mjs" voi
 
 ## Step 5: Measure Exact Duration & Wire Into Scene Timeline
 
-Inspect any WAV file's duration and get a ready-to-paste `AudioClipCue`:
+Inspect any WAV file's exact duration and auto-generate both a ready-to-paste `AudioClipCue` and **100% verbatim `SubtitleCue[]`** (`buildVerbatimSubtitleCues`):
 ```bash
 agy-node "<plugin-root>/skills/history-voiceover/scripts/generate_audio.mjs" info \
-  "<workspace>/public/audio/zimmermann_beat1.wav" --start-time 0.2
+  "<workspace>/public/audio/zimmermann_beat1.wav" \
+  --start-time 0.2 \
+  --text "In March 1916, US troops chased Pancho Villa deep into Mexico." \
+  --json
 ```
 
 ---

@@ -105,7 +105,7 @@ When adding a new custom character, backdrop, or prop:
 ## Step 4: Registration Checklist (Orchestrator Integration Pass)
 
 > [!NOTE]
-> **Parallel Subagent Isolation**: When building new assets concurrently alongside scene code and audio, each isolated subagent writes **only** its own asset file (`src/assets/characters/<name>.ts`, `src/assets/backdrops/<name>.ts`, or `src/assets/props/<name>.ts`) and returns its export name, kind literal, `CHARACTER_SPEECH_ANCHORS` `(x, y)`, and local SVG bounds `(width, height)`. The orchestrator updates shared barrels and docs in one atomic pass.
+> **Reuse-First Budget & Batched `Model: "flash"` Assets Worker**: Check `agy-node scripts/studio-cli.mjs context --json` first and reuse existing `soldier`/`officer`/`leader` rigs (`uniformColor`, `helmetStyle`, `flagCode`, `tieColor`), backdrops, and props whenever they fit cleanly. Only author **`0–2` lean custom props/backdrops per Short (`<= 250 LOC` target each)**—avoiding giant 50–80 KB monolithic custom character files when parameterized core rigs work. Batch all custom assets for a Short into **one** `Model: "flash"` worker (writing only its own isolated `src/assets/<category>/<name>.ts` files and returning export names, kind literals, `CHARACTER_SPEECH_ANCHORS`, and local SVG bounds); the director wires shared barrels in one pass.
 
 1. Create `src/assets/<category>/<assetName>.ts` importing tokens from `../../theme/tokens` and builders from `../../engine/svgUtils`.
 2. Add the new kind literal to `CharacterKind` / `BackdropKind` / `PropKind` in `src/engine/schema.ts`.

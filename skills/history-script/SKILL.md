@@ -78,7 +78,7 @@ For **every** speaking role, define:
 
 ## 4. Dynamic Music (BGM) & Sound Effects Cue Sheet
 
-Inspect `<workspace>/docs/AUDIO_CATALOG.md` (or `skills/history-audio/references/audio-catalog.md`) and plan the audio arc alongside the script:
+Inspect available assets, voices, SFX, and safe-zone tokens cheaply via **`agy-node scripts/studio-cli.mjs context --theme <tag> --json`** (0 LLM tokens — avoids reading large catalog docs) and plan the audio arc alongside the script:
 
 - **Dynamic BGM Arc (Tension → Escalation/War → Victory/Resolution)**:
   - *Beat 1 Hook / Mystery / Diplomacy*: Tight `tension_pulse` or low pizzicato/morse pulse (`volume: 0.22–0.32` under voiceover).
@@ -124,4 +124,4 @@ Inspect `<workspace>/docs/AUDIO_CATALOG.md` (or `skills/history-audio/references
 ```
 
 > [!TIP]
-> Once this blueprint is written, every worker subagent knows its exact file paths, map codes, asset IDs, voice styles, and story beats—allowing **characters/backdrops/props, map-driven scene TypeScript, modular SFX/BGM, and Gemini TTS voiceovers to run simultaneously in parallel**!
+> **Reuse-First Lean Budget**: Prefer existing rigs (`soldier`, `officer`, `leader`, `crowd_formation`), backdrops, props, flags, and the 12 procedural SFX cues before adding new ones; keep any custom prop/backdrop concise (`0–2` per Short, `<= 250 LOC` target each). Once this blueprint is written, run **1 `flash` Audio+VO worker** (and optionally **1 `flash` Assets worker**) concurrently while authoring `src/scenes/<sceneName>.ts`!

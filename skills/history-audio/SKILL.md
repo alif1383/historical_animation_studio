@@ -46,7 +46,8 @@ See [`references/audio-catalog.md`](references/audio-catalog.md) and `<workspace
 | `tension_pulse` | `tensionPulse.ts` | `110 Hz` / `0.90s` | Documentary suspense sub-bass & string pulse |
 | `victory_brass` | `victoryBrass.ts` | `293.66 Hz` / `0.90s` | Heroic historical brass fanfare & treaty climax |
 
-### Adding a New Procedural or WAV SFX (Isolated Per-SFX Subagent)
+### Adding a New Procedural or WAV SFX (Batched `Model: "flash"` Audio+VO Worker)
+*(For Shorts, prefer reusing the 12 built-in procedural `AudioCueKind` cues so `PROCEDURAL_SFX_MODULES` stays length 12, and combine custom BGM script generation with Gemini TTS voiceovers inside a single `Model: "flash"` Audio+VO worker.)*
 1. **Procedural WebAudio (`src/audio/sfx/<sfxName>.ts`)**:
    - Add the new kind literal to `AudioCueKind` in `src/engine/schema.ts`.
    - Create `src/audio/sfx/<sfxName>.ts` exporting a `ProceduralSfxModule` (`kind`, `title`, `category`, `description`, `themes`, `defaultFreqHz`, `defaultDurationSec`, `synthesize`).
@@ -78,7 +79,7 @@ interface AudioClipCue {
   - *Hook / Mystery / Espionage*: Tight `history-tension-bgm.wav` or `tension_pulse` + `morse_beep` (`volume: 0.20–0.32` under narration).
   - *Mobilization / Airlift / Battle*: Shift into driving `wartime-march-bgm.wav`, `march_snare`, `drum_roll`, `plane_propeller`, `artillery_boom`.
   - *Climax / Declaration / Resolution*: Land `stamp_slam` on `WAR!` stamps and resolve with `victory_brass`.
-- **Voice Clip Cutoff Hygiene**: Keep BGM ducked (`0.20–0.35`) below speech (`0.90–1.0`), cap `AudioClipCue.duration` so voices never bleed across scene/speaker cuts, and keep `0.15–0.4s` gaps between consecutive speakers.
+- **Voice Clip Cutoff Hygiene**: Keep BGM ducked (`0.20–0.35`) below speech (`0.90–1.0`), cap `AudioClipCue.duration` so voices never bleed across scene/speaker cuts, and keep ultra-tight `~0.05–0.15s` gaps between consecutive speakers.
 
 ---
 
