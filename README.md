@@ -60,6 +60,9 @@ agy-node "<plugin-root>\scripts\ensure_engine.mjs" --workspace "<main-workspace>
 
 Inside your resolved engine workspace (`cd <engine_dir>`):
 ```bash
+agy-node scripts/studio-cli.mjs context --theme ww1 --json
+agy-node scripts/studio-cli.mjs lint --all --json
+agy-node scripts/studio-cli.mjs snapshot --scene zimmermann-telegram --grid 3x2
 agy-node scripts/studio-cli.mjs typecheck
 agy-node scripts/studio-cli.mjs test
 agy-node scripts/studio-cli.mjs build
@@ -68,6 +71,7 @@ agy-node scripts/studio-cli.mjs export --scene zimmermann-telegram --resolution 
 agy-node scripts/studio-cli.mjs youtube check-auth
 agy-node scripts/studio-cli.mjs upload --scene zimmermann-telegram --resolution 1080p --privacy private
 ```
+*(Voiceover CLI also supports `generate_audio.mjs tts "..." --start-time 0.2 --subtitles --json` for deterministic 100% verbatim subtitle timing.)*
 
 ### Optional YouTube Shorts Upload Setup
 Upload exported 9:16 `.mp4` Shorts directly via the zero-dependency YouTube Data API v3 CLI (`scripts/youtube_upload.mjs`, see [`skills/history-youtube-upload/SKILL.md`](skills/history-youtube-upload/SKILL.md)):

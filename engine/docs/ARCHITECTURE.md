@@ -45,12 +45,12 @@ The **Animated History Studio Engine** is a 100% standalone, declarative 2D vect
 - `src/ui/app.ts` & `src/main.ts` — Dark-slate vertical 9:16 Studio UI (`mountHistoryStudio`), `SCENE_REGISTRY`, `getUniqueRegisteredScenes`, `getSwitcherScenes`, `parseStudioUrlParams`, `ASSET_CATALOG_ITEMS`, `renderAssetPreviewSvg`, Shorts Safe-Zone toggle (`#chk-safe-zone`), `#map-relief` toggle (`#chk-map-relief`), `?watermark=<text>` URL param & watermark toolbar input, Timeline Scrubber, Live Node Telemetry, 1080p/720p Vertical + Landscape MP4 Export (`document.body.dataset.exportState`), and interactive **World Atlas Explorer** (`#tab-atlas`).
 
 ### `scripts/`, `vendor/`, `public/`, `exports/`, `docs/`, `tests/`
-- `scripts/studio-cli.mjs` — Zero-dependency CLI (`typecheck`, `test`, `build`, `dev` on port `5176` with `POST /__studio/save-export` & `POST /__studio/generate-speech`, `export` headless MP4 supporting `--watermark "<text>"` with ephemeral port `0` & `fs.mkdtempSync` per-process temp profiles for parallel multi-video export safety, `upload` one-shot Shorts exporter + uploader, `youtube` OAuth/inspect/upload router).
+- `scripts/studio-cli.mjs` — Zero-dependency CLI (`context` compact JSON catalog/schema lookup, `lint` deterministic scene/subtitle/WAV/XML/stop-on-arrival linter, `snapshot` single-PNG multi-frame contact-sheet QA with safe-zone overlay, `typecheck`, `test`, `build`, `dev` on port `5176` with `POST /__studio/save-export`, `POST /__studio/save-snapshot` & `POST /__studio/generate-speech`, `export` headless MP4 supporting `--watermark "<text>"` with ephemeral port `0` & `fs.mkdtempSync` per-process temp profiles for parallel multi-video export safety, `upload` one-shot Shorts exporter + uploader, `youtube` OAuth/inspect/upload router).
 - `scripts/youtube_upload.mjs` — Standalone zero-dependency YouTube Data API v3 chunked resumable uploader (`check-auth`, `set-client`, `login` loopback + PKCE `S256`, `logout`, `inspect` pure-JS ISO BMFF MP4 validator, `upload`), storing credentials/tokens privately in `~/.gemini/config/animated_history_studio/youtube-auth.json` (mirrored to `skills/history-youtube-upload/scripts/youtube_upload.mjs`).
 - `scripts/ts-loader-hooks.mjs` — On-the-fly `.ts` loader hooks for `agy-node`.
 - `scripts/vcs.mjs` — Unified native `git` / `vendor/isomorphic-git` CLI (`check`, `init`, `status`, `add`, `commit`, `log`).
-- `scripts/generate_audio.mjs` — Zero-dependency Gemini TTS + WAV SFX CLI (`tts`, `dialogue`, `voice-design`, `voices`, `set-key`, `check-key`, `sfx`, `tone`, `info`) with atomic config writes and jittered exponential backoff retries on transient HTTP `429`/`500`/`502`/`503`/`504` errors (mirrored to `skills/history-voiceover/scripts/` & `skills/history-audio/scripts/`).
-- `<plugin-root>/scripts/ensure_engine.mjs` — Standalone workspace resolver, isolated per-video slot scaffolder (`--slot <slug>`), deterministic non-destructive multi-slot collector (`--collect-from <slotDir>` returning `copied[]`, `shared_files_to_wire[]`, and `conflicts[]`), and plugin asset promoter (`--promote-from <workspace>`).
+- `scripts/generate_audio.mjs` — Zero-dependency Gemini TTS + WAV SFX CLI (`tts`, `dialogue`, `voice-design`, `voices`, `set-key`, `check-key`, `sfx`, `tone`, `info`) with deterministic `buildVerbatimSubtitleCues()` (`--subtitles` / `--json`), atomic config writes, and jittered exponential backoff retries on transient HTTP `429`/`500`/`502`/`503`/`504` errors (mirrored to `skills/history-voiceover/scripts/` & `skills/history-audio/scripts/`).
+- `<plugin-root>/scripts/ensure_engine.mjs` — Standalone workspace resolver, isolated per-video slot scaffolder (`--slot <slug>`) using deletion-safe same-volume `vendor/` file hardlinks (with cross-volume copy fallback), deterministic non-destructive multi-slot collector (`--collect-from <slotDir>` returning `copied[]`, `shared_files_to_wire[]`, and `conflicts[]`), and plugin asset promoter (`--promote-from <workspace>`).
 - `scripts/build_world_map_data.mjs` — Natural Earth 50m downloader/generator for `worldCountries.ts` & `worldCities.ts`.
 - `scripts/sfx/` — Standalone pure-JS `.wav` generators (`historyTensionBgm.mjs`, `wartimeMarchBgm.mjs`, `telegraphDispatch.mjs`, `bomberSquadron.mjs`, `artilleryImpact.mjs`, `zimmermannTelegramBgm.mjs`, `warsawAirliftBgm.mjs`, `shared.mjs`, `index.mjs`) outputting to `public/audio/` alongside the 8 bundled Gemini TTS voiceover WAVs.
 - `vendor/` — Pure-JS bundled `typescript`, `mp4-muxer`, `vitest-shim`, `isomorphic-git`, and `node-shim.d.ts`.
@@ -61,6 +61,9 @@ The **Animated History Studio Engine** is a 100% standalone, declarative 2D vect
 
 ## 3. Standalone CLI & Dev Server Endpoints
 
+- **Compact Context Catalog**: `agy-node scripts/studio-cli.mjs context [--theme <tag>] --json`
+- **Scene Linter**: `agy-node scripts/studio-cli.mjs lint --scene <id> [--all] [--json]`
+- **Visual Contact-Sheet Snapshot**: `agy-node scripts/studio-cli.mjs snapshot --scene <id> --grid 3x2`
 - **Typecheck**: `agy-node scripts/studio-cli.mjs typecheck`
 - **Tests**: `agy-node scripts/studio-cli.mjs test`
 - **Build**: `agy-node scripts/studio-cli.mjs build`
@@ -68,6 +71,7 @@ The **Animated History Studio Engine** is a 100% standalone, declarative 2D vect
 - **YouTube Shorts Upload**: `agy-node scripts/studio-cli.mjs youtube check-auth` / `login` / `inspect <mp4>` and `agy-node scripts/studio-cli.mjs upload --scene zimmermann-telegram --resolution 1080p --privacy private` (see `skills/history-youtube-upload/SKILL.md`)
 - **Dev Server**: `agy-node scripts/studio-cli.mjs dev` → `http://localhost:5176`
   - `POST /__studio/save-export?filename=<name>.mp4` → writes to `exports/`
+  - `GET /__studio/snapshot-page` & `POST /__studio/save-snapshot` → renders multi-frame contact-sheet PNGs
   - `POST /__studio/generate-speech` → runs `scripts/generate_audio.mjs` into `public/audio/`
 - **VCS**: `agy-node scripts/vcs.mjs check` / `init` / `status` / `commit -m "..."` / `log`
 - **Multi-Video Isolated Slots & Collection**: `agy-node "<plugin-root>/scripts/ensure_engine.mjs" --workspace "<main>" --slot "<slug>" --json` and `agy-node "<plugin-root>/scripts/ensure_engine.mjs" --workspace "<main>" --collect-from "<slot1>" --collect-from "<slot2>" --json`
