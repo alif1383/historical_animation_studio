@@ -2,6 +2,33 @@
 
 > Create crisp vector MapLore / OverSimplified-style vertical 9:16 historical Shorts and documentary videos from a single prompt, with an accurate Natural Earth 50m world map engine, expressive officers and soldiers, Gemini TTS voiceovers, dynamic SFX, and MP4 export.
 
+## Example Videos
+
+*Click either thumbnail (or link below) to watch the exported 9:16 historical Short with Gemini TTS voiceovers, kinetic subtitles, and dynamic BGM:*
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://drive.google.com/file/d/1SHiLNkYPL2A-59GQ3_xoznb5GmVhDPaJ/view?usp=sharing" target="_blank" rel="noopener noreferrer">
+        <img src="assets/examples/persian-royal-road-500bc-thumb.png" alt="Watch Example: The Persian Royal Road (~500 BCE)" width="270" />
+      </a>
+      <br />
+      <strong>The Persian Royal Road (~500 BCE)</strong> · <code>51.7s</code>
+      <br />
+      <a href="https://drive.google.com/file/d/1SHiLNkYPL2A-59GQ3_xoznb5GmVhDPaJ/view?usp=sharing" target="_blank" rel="noopener noreferrer">▶ Watch Example Video</a>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://drive.google.com/file/d/1VatR_3LQNQyYfrqKslOJtWCYccPe5rjC/view?usp=sharing" target="_blank" rel="noopener noreferrer">
+        <img src="assets/examples/morocco-us-treaty-1777-thumb.png" alt="Watch Example: The Moroccan–U.S. Treaty of 1777" width="270" />
+      </a>
+      <br />
+      <strong>The Moroccan–U.S. Treaty of 1777</strong> · <code>52.0s</code>
+      <br />
+      <a href="https://drive.google.com/file/d/1VatR_3LQNQyYfrqKslOJtWCYccPe5rjC/view?usp=sharing" target="_blank" rel="noopener noreferrer">▶ Watch Example Video</a>
+    </td>
+  </tr>
+</table>
+
 ---
 
 ## Overview
@@ -11,8 +38,8 @@
 It runs out-of-the-box on **any machine with only Antigravity installed (`agy-node`)**—no external `node`, `npm`, `pnpm`, `git`, or `python` installation is required.
 
 ### Bundled Vertical 9:16 Showcase Scenes
-- **The Zimmermann Telegram (`zimmermann-telegram`, 24s)** — US-Mexico border map (`MARCH 1916 - FEB 1917`, `COLUMBUS, N.M.`, `LEFT WEEKS AGO`, `PULLED`) -> London War Room (`LONDON`, `BRITISH`) -> Transatlantic `WAR!` map (`APRIL 6, 1917`, `GERMANY`).
-- **The Warsaw Airlift (`warsaw-airlift-1944`, 24s)** — Night wooden A-frame barracks (`ARMY`) -> Clean white infographic (`28,000` / `40,000` perspective troop formation + scale figure) -> Shaded-relief Europe map (`AUGUST 1944`, `BRITAIN`, `ITALY BASES`, `WARSAW`, dashed yellow bomber routes, `WANTED`).
+- **The Zimmermann Telegram (`zimmermann-telegram`, 31.6s)** — US-Mexico border map (`MARCH 1916 - FEB 1917`, `COLUMBUS, N.M.`, `LEFT WEEKS AGO`, `PULLED`) -> London War Room (`LONDON`, `BRITISH`) -> Transatlantic `WAR!` map (`APRIL 6, 1917`, `GERMANY`).
+- **The Warsaw Airlift (`warsaw-airlift-1944`, 34.8s)** — Night wooden A-frame barracks (`ARMY`) -> Clean white infographic (`28,000` / `40,000` perspective troop formation + scale figure) -> Shaded-relief Europe map (`AUGUST 1944`, `BRITAIN`, `ITALY BASES`, `WARSAW`, dashed yellow bomber routes, `AXIS FLAK`).
 
 ---
 
