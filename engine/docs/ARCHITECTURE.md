@@ -36,6 +36,7 @@ The **Animated History Studio Engine** is a 100% standalone, declarative 2D vect
 ### `src/audio/` (Documented in `docs/AUDIO_CATALOG.md` & `docs/VOICE_CATALOG.md`)
 - `src/audio/voices.ts` — `VOICE_CATALOG` (`30` Gemini TTS voices), `CHARACTER_VOICE_PRESETS` / `CHARACTER_VOICE_PRESET_CATALOG` (`34` historical character/narrator presets), `filterVoiceCatalog()`.
 - `src/audio/sfx/` — `types.ts`, `shared.ts`, `index.ts` (`PROCEDURAL_SFX_MODULES`, `PROCEDURAL_SFX_REGISTRY`, `AUDIO_CLIP_CATALOG`), and `12` standalone modular SFX files (`whoosh.ts`, `stampSlam.ts`, `pop.ts`, `morseBeep.ts`, `planePropeller.ts`, `artilleryBoom.ts`, `drumRoll.ts`, `marchSnare.ts`, `paperRustle.ts`, `typewriterTick.ts`, `tensionPulse.ts`, `victoryBrass.ts`).
+- `src/audio/timeStretch.ts` — Pitch-preserving WSOLA time-stretcher (`normalizePlaybackSpeed`, `timeStretchPcm`) for `TOKENS.timing.defaultExportSpeed`.
 - `src/audio/soundEngine.ts` — `HistorySoundEngine` (`triggerCuesForFrame`, `triggerClipsForFrame`, `syncClipsAtTime`, `preloadClips`, `renderOfflineAudio`, `createRecordingStream`, `stopRecordingStream`, `resumeContext`, `stopAllClips`).
 
 ### `src/scenes/` & `src/ui/`
@@ -64,7 +65,7 @@ The **Animated History Studio Engine** is a 100% standalone, declarative 2D vect
 - `scripts/generate_audio.mjs` — Zero-dependency Gemini TTS + WAV SFX CLI (`tts`, `dialogue`, `voice-design`, `voices`, `set-key`, `check-key`, `sfx`, `tone`, `info`) with deterministic `buildVerbatimSubtitleCues()` (`--subtitles` / `--json`), atomic config writes, and jittered exponential backoff retries on transient HTTP `429`/`500`/`502`/`503`/`504` errors (mirrored to `skills/history-voiceover/scripts/` & `skills/history-audio/scripts/`).
 - `<plugin-root>/scripts/ensure_engine.mjs` — Standalone workspace resolver, isolated per-video slot scaffolder (`--slot <slug>`) using deletion-safe same-volume `vendor/` file hardlinks (with cross-volume copy fallback), deterministic non-destructive multi-slot collector (`--collect-from <slotDir>` returning `copied[]`, `shared_files_to_wire[]`, and `conflicts[]`), and plugin asset promoter (`--promote-from <workspace>`).
 - `scripts/build_world_map_data.mjs` — Natural Earth 50m downloader/generator for `worldCountries.ts` & `worldCities.ts`.
-- `scripts/sfx/` — Standalone pure-JS `.wav` generators (`historyTensionBgm.mjs`, `wartimeMarchBgm.mjs`, `telegraphDispatch.mjs`, `bomberSquadron.mjs`, `artilleryImpact.mjs`, `zimmermannTelegramBgm.mjs`, `warsawAirliftBgm.mjs`, `shared.mjs`, `index.mjs`) outputting to `public/audio/` alongside the 8 bundled Gemini TTS voiceover WAVs.
+- `scripts/sfx/` — Standalone pure-JS `.wav` generators (`shared.mjs`, `index.mjs`, 5 starter SFX/BGM scripts, and 14 per-scene multi-section BGM scripts) outputting to `public/audio/` alongside all 14 scenes' slug-prefixed Gemini TTS voiceover WAVs (see `docs/AUDIO_CATALOG.md`).
 - `vendor/` — Pure-JS bundled `typescript`, `mp4-muxer`, `vitest-shim`, `isomorphic-git`, and `node-shim.d.ts`.
 - `docs/` — `ARCHITECTURE.md`, `STYLE_GUIDE.md`, `MAP_CATALOG.md`, `AUDIO_CATALOG.md`, `VOICE_CATALOG.md`, `PLANS.md`.
 - `tests/` — Vitest-shim unit & integration test suites (`studio-cli.mjs test`).

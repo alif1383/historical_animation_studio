@@ -36,7 +36,9 @@
 
 ---
 
-## 3. Props (`PropKind` — 7 Built-In Props)
+## 3. Props (`PropKind` — 31 Registered Props)
+
+### Core Built-In Props (7)
 
 | `PropKind` | Renderer | File | Key Options |
 |---|---|---|---|
@@ -47,6 +49,35 @@
 | `'stamp_banner'` | `renderStampBanner` | `src/assets/props/stampBanner.ts` | `variant: 'red_stamp'` (tilted red outline box e.g. `'WAR!'`) or `'white_pill'` (tilted white pill with dark outline/shadow e.g. `'LEFT WEEKS AGO'`). |
 | `'stat_counter'` | `renderStatCounter` | `src/assets/props/statCounter.ts` | Bold yellow outlined stat number (`text: '28,000'`, `'40,000'`) with drop shadow. |
 | `'censor_patch'` | `renderCensorPatch` | `src/assets/props/censorPatch.ts` | YouTube-safe stylized cartoon censor patch (`variant: 'blur_splat' | 'mosaic_grid' | 'censored_bar'`, optional `color` & `text` e.g. `'CENSORED'`, uses `#censor-blur`). |
+
+### Reusable Custom Historical Props (24)
+
+| `PropKind` | Renderer | File | Variants & Description |
+|---|---|---|---|
+| `'thorn_hedge'` | `renderThornHedge` | `src/assets/props/thornHedge.ts` | `variant: 'wall' | 'bush_patch'`; thorny acacia/cactus hedge wall with optional wooden plaque (`text`). |
+| `'salt_sack'` | `renderSaltSack` | `src/assets/props/saltSack.ts` | `variant: 'sack' | 'tax_crate'`; burlap salt sack with spilled salt or wooden customs tax crate (`text`). |
+| `'kettle_war_soup_pot'` | `renderKettleWarSoupPot` | `src/assets/props/kettleWarSoupPot.ts` | `variant: 'intact' | 'smashed'`; copper ship-deck soup kettle (1784 Kettle War gag). |
+| `'kettle_war_guilders'` | `renderKettleWarGuilders` | `src/assets/props/kettleWarGuilders.ts` | `variant: 'sack' | 'chest'`; Dutch gold guilders indemnity sack/chest. |
+| `'qilin_giraffe_prop'` | `renderQilinGiraffeProp` | `src/assets/props/qilinGiraffeProp.ts` | `variant: 'giraffe' | 'mythical_qilin'`; tall spotted giraffe with optional golden halo & sparkles. |
+| `'qilin_scroll'` | `renderQilinScroll` | `src/assets/props/qilinScroll.ts` | `variant: 'checklist' | 'painting'`; Ming silk scroll showing *Qilin* checklist or court portrait. |
+| `'lobster_war_lobster'` | `renderLobsterWarLobster` | `src/assets/props/lobsterWarLobster.ts` | `variant: 'crawling' | 'beret'`; cartoon crimson spiny lobster (optional French beret). |
+| `'lobster_war_kangaroo'` | `renderLobsterWarKangaroo` | `src/assets/props/lobsterWarKangaroo.ts` | `variant: 'winged' | 'normal'`; cartoon kangaroo with optional feathery bird wings. |
+| `'persian_royal_road_courier'` | `renderPersianRoyalRoadCourier` | `src/assets/props/persianRoyalRoadCourier.ts` | `variant: 'gallop' | 'relay_post'`; Achaemenid mounted courier or waystation sign. |
+| `'persian_royal_road_daric_pot'` | `renderPersianRoyalRoadDaricPot` | `src/assets/props/persianRoyalRoadDaricPot.ts` | `variant: 'gold_hoard' | 'stone_block'`; clay amphora of Persian gold *darics* or limestone quarry block. |
+| `'nepal_carried_car'` | `renderNepalCarriedCar` | `src/assets/props/nepalCarriedCar.ts` | `variant: 'bamboo_rig' | 'luxury_cruiser'`; vintage 1920s–40s car lashed to bamboo poles or wheeled cruiser. |
+| `'nepal_mountain_sign'` | `renderNepalMountainSign` | `src/assets/props/nepalMountainSign.ts` | `variant: 'no_road' | 'highway_open'`; Himalayan trailhead wooden signpost. |
+| `'britain_window_tax_facade'` | `renderBritainWindowTaxFacade` | `src/assets/props/britainWindowTaxFacade.ts` | `variant: 'open_windows' | 'bricked_up'`; Georgian townhouse facade with open or bricked-up windows. |
+| `'britain_window_tax_ledger'` | `renderBritainWindowTaxLedger` | `src/assets/props/britainWindowTaxLedger.ts` | `variant: 'tax_bill' | 'myth_busted'`; royal tax clipboard or editorial myth-busted badge. |
+| `'morocco_us_treaty_banner'` | `renderMoroccoUsTreatyBanner` | `src/assets/props/moroccoUsTreatyBanner.ts` | `variant: 'royal_letter' | 'treaty_scroll'`; 1777 royal decree or 1786 Marrakesh treaty scroll. |
+| `'morocco_us_treaty_ship'` | `renderMoroccoUsTreatyShip` | `src/assets/props/moroccoUsTreatyShip.ts` | `variant: 'betsey_sailing' | 'politely_detained'`; 18th-century brig *Betsey*. |
+| `'whisky_war_bottle'` | `renderWhiskyWarBottle` | `src/assets/props/whiskyWarBottle.ts` | `variant: 'canadian_whisky' | 'danish_schnapps'`; amber whisky or green schnapps bottle. |
+| `'whisky_war_island_sign'` | `renderWhiskyWarIslandSign` | `src/assets/props/whiskyWarIslandSign.ts` | `variant: 'canada_sign' | 'denmark_sign' | 'split_border'`; snowy Arctic border signpost. |
+| `'emu_war_emu'` | `renderEmuWarEmu` | `src/assets/props/emuWarEmu.ts` | `variant: 'sprinting' | 'smug_flock'`; running or smug Australian emu. |
+| `'emu_war_truck'` | `renderEmuWarTruck` | `src/assets/props/emuWarTruck.ts` | `variant: 'lewis_gun' | 'jammed'`; 1930s outback military truck with mounted Lewis gun. |
+| `'st_louis_marathon_car'` | `renderStLouisMarathonCar` | `src/assets/props/stLouisMarathonCar.ts` | `variant: 'hitchhike' | 'dust_cloud'`; 1904 brass-era touring car kicking up dust. |
+| `'st_louis_marathon_tonic'` | `renderStLouisMarathonTonic` | `src/assets/props/stLouisMarathonTonic.ts` | `variant: 'poison_brandy' | 'water_well'`; comic tonic flask tray or lonely wooden water well. |
+| `'samurai_rome_galleon'` | `renderSamuraiRomeGalleon` | `src/assets/props/samuraiRomeGalleon.ts` | `variant: 'pacific_sail' | 'docked'`; 17th-century Japanese galleon *San Juan Bautista*. |
+| `'samurai_rome_scroll'` | `renderSamuraiRomeScroll` | `src/assets/props/samuraiRomeScroll.ts` | `variant: 'roman_citizen' | 'sakoku_closed'`; honorary Roman citizenship scroll or *sakoku* closed sign. |
 
 ---
 

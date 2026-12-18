@@ -1,6 +1,6 @@
 # Animated History Studio — Master Audio & Sound Effects Catalog (`AUDIO_CATALOG.md`)
 
-> Single source of truth for all **12** procedural WebAudio synthesizers (`src/audio/sfx/*.ts`) and **7** pre-rendered `.wav` generators (`scripts/sfx/*.mjs` → `public/audio/*.wav`) in Animated History Studio (mirrored at `skills/history-audio/references/audio-catalog.md`).
+> Single source of truth for all **12** procedural WebAudio synthesizers (`src/audio/sfx/*.ts`) and **19** pre-rendered `.wav` generators (`scripts/sfx/*.mjs` → `public/audio/*.wav`) in Animated History Studio (mirrored at `skills/history-audio/references/audio-catalog.md`).
 
 ---
 
@@ -35,7 +35,7 @@ Registered in [`src/audio/sfx/index.ts`](../src/audio/sfx/index.ts) (`PROCEDURAL
 
 ---
 
-## 3. Pre-Rendered `.wav` Audio Generators (`scripts/sfx/*.mjs` — 7 Catalog Entries)
+## 3. Pre-Rendered `.wav` Audio Generators (`scripts/sfx/*.mjs` — 19 Catalog Entries)
 
 Registered in [`scripts/sfx/index.mjs`](../scripts/sfx/index.mjs) (`WAV_SFX_MODULES`) and [`src/audio/sfx/index.ts`](../src/audio/sfx/index.ts) (`AUDIO_CLIP_CATALOG`). Regenerate via `agy-node scripts/sfx/index.mjs`.
 
@@ -63,9 +63,9 @@ Registered in [`scripts/sfx/index.mjs`](../scripts/sfx/index.mjs) (`WAV_SFX_MODU
 
 ---
 
-## 4. Bundled Gemini TTS Showcase Voiceovers (`public/audio/*.wav` — 8 Clips)
+## 4. Bundled Gemini TTS Showcase Voiceovers (`public/audio/*.wav` — All 14 Scenes)
 
-Generated with `gemini-3.8-flash-tts` (`24 kHz` 16-bit mono WAV) via `scripts/generate_audio.mjs` and synced to showcase scene act boundaries and 8 FPS speaking mouth windows:
+Generated with `gemini-3.8-flash-tts` (`24 kHz` 16-bit mono WAV) via `scripts/generate_audio.mjs` and synced to showcase scene act boundaries and 8 FPS speaking mouth windows. In addition to the core `zimmermann-*`, `warsaw-*`, and `great-hedge-*` clips below, every promoted scene ships its own slug-prefixed voiceover WAVs in `public/audio/`: `kettle-war-*.wav` (6), `qilin-giraffe-*.wav` (6), `lobster-war-*.wav` (7), `persian-royal-road-*.wav` (6), `nepal-carried-cars-*.wav` (6), `britain-window-tax-*.wav` (6), `morocco-us-treaty-*.wav` (6), `whisky-war-*.wav` (6), `emu-war-*.wav` (6), `st-louis-marathon-*.wav` (6), and `samurai-rome-*.wav` (6).
 
 | WAV File (`public/audio/`) | Scene | Preset / Voice | Measured Dur (`s`) | Scheduled Window |
 | :--- | :--- | :--- | :---: | :--- |
