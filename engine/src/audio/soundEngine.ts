@@ -1,4 +1,5 @@
 import type { AudioClipCue, AudioNoteCue } from '../engine/schema';
+import { normalizePlaybackSpeed, timeStretchPcm } from './timeStretch';
 import {
   AUDIO_CLIP_CATALOG,
   CHARACTER_VOICE_PRESET_CATALOG,
@@ -267,14 +268,16 @@ export class HistorySoundEngine {
   /**
    * Renders all scene audio cues falling within `[startTimeSec, startTimeSec + durationSec]`
    * offline into a stereo `AudioBuffer` for non-fragmented MP4 encoding with exact duration.
-   * Also mixes in any `audioClips` (external audio files) that overlap the export range.
+   * Also mixes in any `audioClips` (external audio files) that overlap the export range,
+   * applying pitch-preserving WSOLA time-stretching when `playbackRate !== 1`.
    */
   public async renderOfflineAudio(
     cues: readonly AudioNoteCue[] | undefined,
     startTimeSec: number,
     durationSec: number,
     sampleRate = 48000,
-    audioClips?: readonly AudioClipCue[]
+    audioClips?: readonly AudioClipCue[],
+    playbackRate = 1.0
   ): Promise<AudioBuffer | null> {
     if (typeof globalThis === 'undefined') return null;
     const g = globalThis as unknown as {
@@ -285,15 +288,21 @@ export class HistorySoundEngine {
     if (!OfflineCtx) return null;
 
     try {
-      const frameCount = Math.max(1, Math.ceil(durationSec * sampleRate));
+      const rate = normalizePlaybackSpeed(playbackRate, 1.0);
+      const outputDurationSec = Math.max(0.05, durationSec / rate);
+      const frameCount = Math.max(1, Math.ceil(outputDurationSec * sampleRate));
       const offlineCtx = new OfflineCtx(2, frameCount, sampleRate);
       const endTimeSec = startTimeSec + durationSec;
 
       if (cues && cues.length > 0) {
         for (const cue of cues) {
           if (cue.time >= startTimeSec - 1e-4 && cue.time <= endTimeSec + 1e-4) {
-            const offsetSec = Math.max(0, cue.time - startTimeSec);
-            this.scheduleCueOnContext(offlineCtx, cue, offsetSec);
+            const offsetSec = Math.max(0, (cue.time - startTimeSec) / rate);
+            const scaledCue =
+              Math.abs(rate - 1.0) > 1e-4 && cue.duration
+                ? { ...cue, duration: Math.max(0.06, cue.duration / rate) }
+                : cue;
+            this.scheduleCueOnContext(offlineCtx, scaledCue, offsetSec);
           }
         }
       }
@@ -322,11 +331,59 @@ export class HistorySoundEngine {
             gain.connect(offlineCtx.destination);
 
             const source = offlineCtx.createBufferSource();
-            source.buffer = buf;
-            source.connect(gain);
+            const scheduleAt = Math.max(0, (clip.startTime - startTimeSec) / rate);
 
-            const scheduleAt = Math.max(0, clip.startTime - startTimeSec);
-            source.start(scheduleAt, window.playOffset, window.maxDuration);
+            if (Math.abs(rate - 1.0) > 1e-4) {
+              const remainingSceneSec = Math.max(
+                0,
+                endTimeSec - Math.max(startTimeSec, clip.startTime)
+              );
+              const availBufSec = Math.max(0, buf.duration - window.playOffset);
+              const sliceSec = Math.min(
+                availBufSec,
+                remainingSceneSec,
+                window.maxDuration ?? availBufSec
+              );
+              if (sliceSec <= 0.005) return;
+
+              const startSample = Math.max(
+                0,
+                Math.min(buf.length - 1, Math.floor(window.playOffset * buf.sampleRate))
+              );
+              const sampleLen = Math.max(
+                1,
+                Math.min(buf.length - startSample, Math.round(sliceSec * buf.sampleRate))
+              );
+              const rawChannels: Float32Array[] = [];
+              for (let c = 0; c < buf.numberOfChannels; c++) {
+                rawChannels.push(
+                  buf.getChannelData(c).subarray(startSample, startSample + sampleLen)
+                );
+              }
+              const stretchedChannels = timeStretchPcm(
+                rawChannels,
+                buf.sampleRate,
+                rate
+              );
+              if (stretchedChannels.length === 0 || stretchedChannels[0].length === 0) {
+                return;
+              }
+              const stretchedBuf = offlineCtx.createBuffer(
+                stretchedChannels.length,
+                stretchedChannels[0].length,
+                buf.sampleRate
+              );
+              for (let c = 0; c < stretchedChannels.length; c++) {
+                stretchedBuf.getChannelData(c).set(stretchedChannels[c]);
+              }
+              source.buffer = stretchedBuf;
+              source.connect(gain);
+              source.start(scheduleAt);
+            } else {
+              source.buffer = buf;
+              source.connect(gain);
+              source.start(scheduleAt, window.playOffset, window.maxDuration);
+            }
           })
         );
       }

@@ -805,6 +805,9 @@ async function runHeadlessExportInternal(args) {
   }
   const sceneId = getArgValue(args, '--scene', '') || 'zimmermann-telegram';
   const resolution = getArgValue(args, '--resolution', '1080p');
+  const speedArg = getArgValue(args, '--speed', '1.25');
+  const speedNum = Number(speedArg);
+  const speed = Number.isFinite(speedNum) && speedNum > 0 ? String(Math.max(0.5, Math.min(2.0, speedNum))) : '1.25';
   const footage = getArgValue(args, '--footage', '');
   const watermark = getArgValue(args, '--watermark', '');
   const timeoutSec = Number(getArgValue(args, '--timeout', '180')) || 180;
@@ -845,6 +848,7 @@ async function runHeadlessExportInternal(args) {
     scene: sceneId,
     auto_export: '1',
     resolution,
+    speed,
   });
   if (footage) query.set('footage', footage);
   if (watermark) query.set('watermark', watermark);
@@ -853,7 +857,7 @@ async function runHeadlessExportInternal(args) {
   const tempProfile = fs.mkdtempSync(path.join(os.tmpdir(), `history-cli-export-${process.pid}-`));
   const aspectLabel = resolution.includes('landscape') ? '16:9' : '9:16';
 
-  console.log(`[export] Rendering scene="${sceneId}" (${resolution} ${aspectLabel}) in headless mode...`);
+  console.log(`[export] Rendering scene="${sceneId}" (${resolution} ${aspectLabel} @ ${speed}x) in headless mode...`);
   console.log(`[export] Browser engine: ${path.basename(browserBin)}`);
 
   const startTime = Date.now();
@@ -977,13 +981,14 @@ Commands:
   studio-cli.mjs test [filter]
   studio-cli.mjs build
   studio-cli.mjs dev [--port 5176]
-  studio-cli.mjs export [--scene <id>] [--resolution 1080p|720p|1080p-landscape|720p-landscape] [--footage <actId>] [--watermark "<text>"] [--timeout <sec>]
+  studio-cli.mjs export [--scene <id>] [--resolution 1080p|720p|1080p-landscape|720p-landscape] [--speed <rate>] [--footage <actId>] [--watermark "<text>"] [--timeout <sec>]
   studio-cli.mjs upload [--scene <id> | --file <mp4>] [options]
   studio-cli.mjs youtube <check-auth|set-client|login|logout|inspect|upload> [options]
 
 Export options:
   --scene <id>          Scene ID to export (default: zimmermann-telegram)
   --resolution <res>    1080p | 720p | 1080p-landscape | 720p-landscape (default: 1080p)
+  --speed <rate>        Export playback speed multiplier 0.5-2.0, pitch-preserved (default: 1.25)
   --footage <actId>     Export only a single story act
   --watermark "<text>"  Burn in a bottom-right watermark (or "off"/"false" to disable)
   --timeout <sec>       Headless export timeout in seconds (default: 180)`);
@@ -998,6 +1003,7 @@ Wrapper options (upload):
   --file <mp4>          Path to an existing .mp4 file
   --scene <id>          Scene ID to export/upload (default: zimmermann-telegram)
   --resolution <res>    1080p | 720p | 1080p-landscape | 720p-landscape (default: 1080p)
+  --speed <rate>        Export playback speed multiplier 0.5-2.0, pitch-preserved (default: 1.25)
   --footage <actId>     Optional footage act filter for headless export
   --watermark "<text>"  Burn in a bottom-right watermark during auto-export
   --timeout <sec>       Headless export timeout in seconds (default: 180)
@@ -1037,6 +1043,7 @@ async function runUploadCommand(args) {
   const explicitScene = getArgValue(args, '--scene', '');
   const sceneId = explicitScene || (explicitFile ? inferSceneIdFromFilename(explicitFile) : 'zimmermann-telegram');
   const resolution = getArgValue(args, '--resolution', '1080p');
+  const speed = getArgValue(args, '--speed', '1.25');
   const footage = getArgValue(args, '--footage', '');
   const watermark = getArgValue(args, '--watermark', '');
   const timeout = getArgValue(args, '--timeout', '180');
@@ -1057,7 +1064,7 @@ async function runUploadCommand(args) {
       }
       return 1;
     }
-    const exportArgs = ['--scene', sceneId || 'zimmermann-telegram', '--resolution', resolution, '--timeout', timeout];
+    const exportArgs = ['--scene', sceneId || 'zimmermann-telegram', '--resolution', resolution, '--speed', speed, '--timeout', timeout];
     if (footage) exportArgs.push('--footage', footage);
     if (watermark) exportArgs.push('--watermark', watermark);
     const exp = await runHeadlessExportInternal(exportArgs);
@@ -1069,7 +1076,7 @@ async function runUploadCommand(args) {
     }
   }
 
-  const wrapperValueFlags = new Set(['--file', '--scene', '--resolution', '--footage', '--watermark', '--timeout']);
+  const wrapperValueFlags = new Set(['--file', '--scene', '--resolution', '--speed', '--footage', '--watermark', '--timeout']);
   const wrapperBoolFlags = new Set(['--skip-export']);
   const forwardedArgs = [];
   for (let i = 0; i < args.length; i++) {

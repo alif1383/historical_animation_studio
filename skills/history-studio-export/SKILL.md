@@ -46,6 +46,7 @@ agy-node scripts/studio-cli.mjs export --scene <sceneId> --resolution 1080p
   - `'720p'`: **`720 × 1280`** (`9:16` Vertical Shorts HD, `5 Mbps` H.264 + AAC)
   - `'1080p-landscape'`: **`1920 × 1080`** (`16:9` Horizontal Full HD, `8 Mbps`)
   - `'720p-landscape'`: **`1280 × 720`** (`16:9` Horizontal HD, `5 Mbps`)
+- `--speed <rate>` — Export playback speed multiplier (`0.5`–`2.0`, default **`1.25`** with pitch-preserving WSOLA audio time-stretching so voiceovers stay natural and snappy)
 - `--footage <actId>` — Export a single story beat/act
 - `--watermark "<text>"` — Render an optional semi-transparent corner watermark (`#hud-watermark`, defaulting to `bottom-right` at `offsetFromBottom: 118` on `540×960`, clear of YouTube bottom HUD & below centered subtitles)
 - `--timeout <sec>` — Export timeout override

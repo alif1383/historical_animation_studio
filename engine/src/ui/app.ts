@@ -33,6 +33,7 @@ import {
   type CountryRecord,
 } from '../map';
 import { HistorySoundEngine } from '../audio/soundEngine';
+import { normalizePlaybackSpeed } from '../audio/timeStretch';
 import {
   exportSceneToVideo,
   VIDEO_RESOLUTION_PRESETS,
@@ -84,6 +85,7 @@ export interface ParsedStudioParams {
   autoplay: boolean;
   autoExport: boolean;
   autoExportResolution: VideoExportResolution;
+  autoExportSpeed: number;
   enableMapRelief: boolean;
   showSafeZone: boolean;
   watermarkText: string | null;
@@ -119,6 +121,7 @@ const VALID_RESOLUTIONS = new Set<VideoExportResolution>([
  *   `?autoplay=1|0` — autoplay on mount
  *   `?auto_export=1` — trigger video export on mount
  *   `?resolution=1080p|720p|1080p-landscape|720p-landscape`
+ *   `?speed=<multiplier>` — export playback speed (default: 1.25x, pitch-preserved)
  *   `?relief=1|0` — toggle #map-relief shaded terrain
  *   `?safe_zone=1|0` — toggle Shorts Safe-Zone overlay
  *   `?watermark=<text|off>` — preview/burn-in bottom-right watermark (or off/0/false to disable)
@@ -187,6 +190,13 @@ export function parseStudioUrlParams(
       ? rawResolution
       : '1080p';
 
+  const rawSpeed = params.get('speed');
+  const parsedSpeed = rawSpeed !== null ? parseFloat(rawSpeed) : undefined;
+  const autoExportSpeed = normalizePlaybackSpeed(
+    parsedSpeed,
+    TOKENS.timing.defaultExportSpeed
+  );
+
   const rawRelief = params.get('relief');
   const enableMapRelief = !(rawRelief === '0' || rawRelief === 'false');
 
@@ -223,6 +233,7 @@ export function parseStudioUrlParams(
     autoplay,
     autoExport,
     autoExportResolution,
+    autoExportSpeed,
     enableMapRelief,
     showSafeZone,
     watermarkText,
@@ -751,6 +762,31 @@ export function mountHistoryStudio(
               <option value="1080p-landscape">${VIDEO_RESOLUTION_PRESETS['1080p-landscape'].label}</option>
               <option value="720p-landscape">${VIDEO_RESOLUTION_PRESETS['720p-landscape'].label}</option>
             </select>
+            <label class="badge" style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;" title="Export playback speed (0.5x–2.0x, pitch-preserved; applied only on export)">
+              <span>⚡ Speed</span>
+              <input
+                type="number"
+                id="input-video-speed"
+                list="export-speed-presets"
+                min="0.5"
+                max="2.0"
+                step="0.05"
+                value="${studioConfig.autoExportSpeed}"
+                aria-label="Video export speed multiplier"
+                style="width:56px;background:var(--bg-deep);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:0.78rem;font-family:var(--font-mono);"
+              />
+              <span>x</span>
+              <datalist id="export-speed-presets">
+                <option value="0.75"></option>
+                <option value="1.0"></option>
+                <option value="1.15"></option>
+                <option value="1.25"></option>
+                <option value="1.35"></option>
+                <option value="1.5"></option>
+                <option value="1.75"></option>
+                <option value="2.0"></option>
+              </datalist>
+            </label>
             <input
               type="text"
               id="input-watermark"
@@ -863,7 +899,24 @@ export function mountHistoryStudio(
   const btnFullscreen = container.querySelector<HTMLButtonElement>('#btn-fullscreen')!;
 
   const selectVideoRes = container.querySelector<HTMLSelectElement>('#select-video-res')!;
+  const inputVideoSpeed = container.querySelector<HTMLInputElement>('#input-video-speed')!;
   const inputWatermark = container.querySelector<HTMLInputElement>('#input-watermark')!;
+
+  function getSelectedExportSpeed(): number {
+    return normalizePlaybackSpeed(
+      parseFloat(inputVideoSpeed.value),
+      TOKENS.timing.defaultExportSpeed
+    );
+  }
+
+  function updateExportButtonLabel(): void {
+    const spd = getSelectedExportSpeed();
+    const spanSec = loopBounds
+      ? Math.max(0.5, loopBounds.end - loopBounds.start)
+      : activeScene.durationSec;
+    const outSec = spanSec / spd;
+    btnDownloadVideo.textContent = `⬇ Export MP4 (${outSec.toFixed(1)}s @ ${spd}x)`;
+  }
   const btnDownloadVideo = container.querySelector<HTMLButtonElement>('#btn-download-video')!;
   const btnCancelVideo = container.querySelector<HTMLButtonElement>('#btn-cancel-video')!;
   const videoExportStatusEl = container.querySelector<HTMLElement>('#video-export-status')!;
@@ -1298,6 +1351,8 @@ export function mountHistoryStudio(
     inputWatermark.value = studioConfig.watermarkDisabled
       ? 'off'
       : (studioConfig.watermarkText ?? '');
+    inputVideoSpeed.value = String(studioConfig.autoExportSpeed);
+    updateExportButtonLabel();
 
     headerTitleEl.textContent = activeScene.title;
     headerSubtitleEl.textContent = activeScene.subtitle ?? '';
@@ -1315,21 +1370,31 @@ export function mountHistoryStudio(
     }
     if (studioConfig.autoExport) {
       setTimeout(() => {
-        void runVideoExport(studioConfig.autoExportResolution);
+        void runVideoExport(
+          studioConfig.autoExportResolution,
+          studioConfig.autoExportSpeed
+        );
       }, 500);
     }
   }
 
-  async function runVideoExport(resolution: VideoExportResolution): Promise<void> {
+  async function runVideoExport(
+    resolution: VideoExportResolution,
+    speed: number = TOKENS.timing.defaultExportSpeed
+  ): Promise<void> {
     if (exportAbortController) return;
     pause();
 
+    const playbackSpeed = normalizePlaybackSpeed(
+      speed,
+      TOKENS.timing.defaultExportSpeed
+    );
     exportAbortController = new AbortController();
     btnDownloadVideo.disabled = true;
     btnCancelVideo.style.display = 'inline-flex';
     videoExportStatusEl.style.display = 'inline-block';
     const preset = VIDEO_RESOLUTION_PRESETS[resolution];
-    videoExportStatusEl.textContent = `Preparing ${preset.aspectLabel} ${resolution} export...`;
+    videoExportStatusEl.textContent = `Preparing ${preset.aspectLabel} ${resolution} @ ${playbackSpeed}x export...`;
 
     if (typeof document !== 'undefined') {
       document.body.dataset.exportState = 'exporting';
@@ -1346,6 +1411,7 @@ export function mountHistoryStudio(
         renderOptions: { ...renderOptions, showSafeZoneOverlay: false },
         resolution,
         fps: activeFps,
+        playbackSpeed,
         startTimeSec: startBound,
         endTimeSec: endBound,
         footageId: studioConfig.footageId,
@@ -1487,10 +1553,19 @@ export function mountHistoryStudio(
     }
   });
 
+  inputVideoSpeed.addEventListener('input', () => {
+    updateExportButtonLabel();
+  });
+
+  inputVideoSpeed.addEventListener('change', () => {
+    inputVideoSpeed.value = String(getSelectedExportSpeed());
+    updateExportButtonLabel();
+  });
+
   btnDownloadVideo.addEventListener('click', () => {
     if (exportAbortController) return;
     const resolution = (selectVideoRes.value || '1080p') as VideoExportResolution;
-    void runVideoExport(resolution);
+    void runVideoExport(resolution, getSelectedExportSpeed());
   });
 
   btnCancelVideo.addEventListener('click', () => {
@@ -1596,6 +1671,7 @@ export function mountHistoryStudio(
   // Initial render
   renderActButtons();
   updateUrlSwitcherHighlight();
+  updateExportButtonLabel();
   renderAtlasPreview();
   renderAtlasResults();
   void soundEngine.preloadClips(activeScene.audioClips);
@@ -1607,7 +1683,10 @@ export function mountHistoryStudio(
 
   if (studioConfig.autoExport) {
     setTimeout(() => {
-      void runVideoExport(studioConfig.autoExportResolution);
+      void runVideoExport(
+        studioConfig.autoExportResolution,
+        studioConfig.autoExportSpeed
+      );
     }, 500);
   }
 

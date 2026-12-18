@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  normalizePlaybackSpeed,
+  timeStretchPcm,
+} from '../src/audio/timeStretch';
+import { TOKENS } from '../src/theme/tokens';
+import {
   VIDEO_RESOLUTION_PRESETS,
   buildVideoFilename,
   patchMp4Duration,
@@ -118,5 +123,56 @@ describe('Video Exporter Presets, MP4 Duration Patcher & Studio URL Params', () 
     expect(params.initialTimeSec).toBe(18.5);
     expect(params.autoExport).toBe(true);
     expect(params.autoExportResolution).toBe('720p');
+    expect(params.autoExportSpeed).toBe(1.25);
+
+    const customSpeed = parseStudioUrlParams('?scene=zimmermann-telegram&auto_export=1&speed=1.0');
+    expect(customSpeed.autoExportSpeed).toBe(1);
+    const fastSpeed = parseStudioUrlParams('?scene=zimmermann-telegram&auto_export=1&speed=1.5');
+    expect(fastSpeed.autoExportSpeed).toBe(1.5);
+  });
+
+  it('defaults export speed to 1.25x and preserves original pitch via WSOLA time-stretching', () => {
+    expect(TOKENS.timing.defaultExportSpeed).toBe(1.25);
+    expect(normalizePlaybackSpeed(undefined)).toBe(1.25);
+    expect(normalizePlaybackSpeed(Number.NaN)).toBe(1.25);
+    expect(normalizePlaybackSpeed(5.0)).toBe(2.0);
+    expect(normalizePlaybackSpeed(0.1)).toBe(0.5);
+
+    // Synthesize a 2.0s stereo 220 Hz sine tone at 48 kHz and speed up by 1.25x
+    const sampleRate = 48000;
+    const freqHz = 220;
+    const durationSec = 2.0;
+    const inLen = Math.round(sampleRate * durationSec);
+    const left = new Float32Array(inLen);
+    const right = new Float32Array(inLen);
+    for (let i = 0; i < inLen; i++) {
+      const val = 0.8 * Math.sin((2 * Math.PI * freqHz * i) / sampleRate);
+      left[i] = val;
+      right[i] = val;
+    }
+
+    const stretched = timeStretchPcm([left, right], sampleRate, 1.25);
+    expect(stretched).toHaveLength(2);
+    expect(stretched[0].length).toBe(Math.round(inLen / 1.25)); // 76,800 samples = 1.60s exact
+    expect(stretched[1].length).toBe(Math.round(inLen / 1.25));
+
+    // Measure pitch via positive-going zero-crossings in the steady interior [0.2s..1.4s]
+    const ch0 = stretched[0];
+    const startIdx = Math.round(0.2 * sampleRate);
+    const endIdx = Math.round(1.4 * sampleRate);
+    let crossings = 0;
+    let peak = 0;
+    for (let i = startIdx; i < endIdx; i++) {
+      const s = ch0[i];
+      expect(Number.isFinite(s)).toBe(true);
+      if (Math.abs(s) > peak) peak = Math.abs(s);
+      if (ch0[i - 1] <= 0 && s > 0) crossings++;
+    }
+    const measuredHz = crossings / ((endIdx - startIdx) / sampleRate);
+    // Original 220 Hz must be preserved within ±2% (naive playbackRate=1.25 would shift to 275 Hz!)
+    expect(measuredHz).toBeGreaterThan(215);
+    expect(measuredHz).toBeLessThan(225);
+    expect(peak).toBeGreaterThan(0.6);
+    expect(peak).toBeLessThanOrEqual(1.0);
   });
 });

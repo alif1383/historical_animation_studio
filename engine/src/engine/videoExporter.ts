@@ -1,5 +1,6 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { TOKENS } from '../theme/tokens';
+import { normalizePlaybackSpeed } from '../audio/timeStretch';
 import { evaluateClock } from './clock';
 import { evaluateAndRenderScene, RenderSceneOptions } from './renderer';
 import type { SceneDefinition } from './schema';
@@ -81,6 +82,8 @@ export interface VideoExportOptions {
   renderOptions?: RenderSceneOptions;
   resolution?: VideoExportResolution;
   fps?: number;
+  /** Export playback speed multiplier (default: TOKENS.timing.defaultExportSpeed = 1.25x, pitch-preserved) */
+  playbackSpeed?: number;
   startTimeSec?: number;
   endTimeSec?: number;
   footageId?: string | null;
@@ -98,6 +101,7 @@ export interface VideoExportResult {
   width: number;
   height: number;
   durationSec: number;
+  playbackSpeed: number;
   frameCount: number;
 }
 
@@ -392,7 +396,9 @@ async function exportWithWebCodecsMp4Muxer(
   avcCodec: string,
   startTimeSec: number,
   endTimeSec: number,
+  sceneSpanSec: number,
   exportDurationSec: number,
+  playbackSpeed: number,
   fps: number,
   totalFrames: number,
   filename: string,
@@ -412,6 +418,13 @@ async function exportWithWebCodecsMp4Muxer(
   const mimeType = 'video/mp4';
   const containerFps = 30;
   const audioSampleRate = 48000;
+  const speedTag = Math.abs(playbackSpeed - 1) > 1e-4 ? ` @ ${playbackSpeed}x` : '';
+  const effectiveEvalFps =
+    Math.abs(playbackSpeed - 1) > 1e-4 ? containerFps * playbackSpeed : fps;
+  const effectiveRenderOptions: RenderSceneOptions =
+    Math.abs(playbackSpeed - 1) > 1e-4
+      ? { ...renderOptions, fpsOverride: effectiveEvalFps }
+      : renderOptions;
 
   let canEncodeAudio =
     Boolean(soundEngine) &&
@@ -437,9 +450,10 @@ async function exportWithWebCodecsMp4Muxer(
       ? await soundEngine.renderOfflineAudio(
           scene.audioCues,
           startTimeSec,
-          exportDurationSec,
+          sceneSpanSec,
           audioSampleRate,
-          scene.audioClips
+          scene.audioClips,
+          playbackSpeed
         )
       : null;
 
@@ -561,8 +575,15 @@ async function exportWithWebCodecsMp4Muxer(
       }
 
       const elapsedSec = cFrame / containerFps;
-      const sceneTimeSec = Math.min(endTimeSec, startTimeSec + elapsedSec);
-      const clock = evaluateClock(sceneTimeSec, fps, scene.durationSec);
+      const sceneTimeSec = Math.min(
+        endTimeSec,
+        startTimeSec + elapsedSec * playbackSpeed
+      );
+      const clock = evaluateClock(
+        sceneTimeSec,
+        effectiveEvalFps,
+        scene.durationSec
+      );
 
       if (clock.frameIndex !== lastQuantizedFrameIndex) {
         lastQuantizedFrameIndex = clock.frameIndex;
@@ -571,7 +592,7 @@ async function exportWithWebCodecsMp4Muxer(
         const { svg } = evaluateAndRenderScene(
           scene,
           sceneTimeSec,
-          renderOptions
+          effectiveRenderOptions
         );
         await rasterizeSvgToCanvas(svg, ctx, preset.width, preset.height);
 
@@ -592,7 +613,7 @@ async function exportWithWebCodecsMp4Muxer(
           width: preset.width,
           height: preset.height,
           mimeType,
-          message: `Encoding ${preset.aspectLabel} MP4 (${preset.width}×${preset.height})... ${percent}%`,
+          message: `Encoding ${preset.aspectLabel} MP4 (${preset.width}×${preset.height}${speedTag})... ${percent}%`,
         });
       }
 
@@ -676,6 +697,7 @@ async function exportWithWebCodecsMp4Muxer(
     width: preset.width,
     height: preset.height,
     durationSec: exportDurationSec,
+    playbackSpeed,
     frameCount: renderedFrameCount,
   };
 }
@@ -701,12 +723,17 @@ export async function exportSceneToVideo(
   } = options;
 
   const preset = VIDEO_RESOLUTION_PRESETS[resolution];
+  const playbackSpeed = normalizePlaybackSpeed(
+    options.playbackSpeed,
+    TOKENS.timing.defaultExportSpeed
+  );
   const startTimeSec = Math.max(0, options.startTimeSec ?? 0);
   const endTimeSec = Math.min(
     scene.durationSec,
     options.endTimeSec ?? scene.durationSec
   );
-  const exportDurationSec = Math.max(0.5, endTimeSec - startTimeSec);
+  const sceneSpanSec = Math.max(0.5, endTimeSec - startTimeSec);
+  const exportDurationSec = Math.max(0.4, sceneSpanSec / playbackSpeed);
   const totalFrames = Math.max(1, Math.ceil(exportDurationSec * fps));
   const { mimeType, extension } = selectSupportedVideoMimeType();
   const filename = buildVideoFilename(
@@ -742,7 +769,7 @@ export async function exportSceneToVideo(
     width: preset.width,
     height: preset.height,
     mimeType,
-    message: `Preparing ${preset.aspectLabel} Video (${preset.width}×${preset.height})...`,
+    message: `Preparing ${preset.aspectLabel} Video (${preset.width}×${preset.height} @ ${playbackSpeed}x)...`,
   });
 
   const avcCodec = await resolveSupportedAvcCodec(preset, 30);
@@ -753,7 +780,9 @@ export async function exportSceneToVideo(
       avcCodec,
       startTimeSec,
       endTimeSec,
+      sceneSpanSec,
       exportDurationSec,
+      playbackSpeed,
       fps,
       totalFrames,
       filename,
@@ -904,6 +933,7 @@ export async function exportSceneToVideo(
           width: preset.width,
           height: preset.height,
           durationSec: exportDurationSec,
+          playbackSpeed,
           frameCount: renderedFrameCount,
         });
       })();
@@ -923,7 +953,10 @@ export async function exportSceneToVideo(
       if (signal?.aborted) return;
 
       const elapsedSec = (performance.now() - recordStartPerf) / 1000;
-      const sceneTimeSec = Math.min(endTimeSec, startTimeSec + elapsedSec);
+      const sceneTimeSec = Math.min(
+        endTimeSec,
+        startTimeSec + elapsedSec * playbackSpeed
+      );
       const progress = Math.max(
         0,
         Math.min(1, elapsedSec / exportDurationSec)

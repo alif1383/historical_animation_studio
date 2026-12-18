@@ -112,6 +112,7 @@ export const TOKENS = {
     frameDurationMs: 1000 / 30,
     mouthFps: 8,
     sampleSceneDurationSec: 24,
+    defaultExportSpeed: 1.25,
   },
 
   filters: {

@@ -25,6 +25,8 @@ export interface RenderSceneOptions {
   showSafeZoneOverlay?: boolean;
   /** Optional watermark override (string shorthand, config object, or false to disable) */
   watermark?: WatermarkConfig | string | false;
+  /** Optional clock evaluation FPS override (e.g., 37.5 for judder-free 1.25x export at 30fps) */
+  fpsOverride?: number;
 }
 
 export interface RenderedSceneOutput {
@@ -433,7 +435,10 @@ export function evaluateAndRenderScene(
 ): RenderedSceneOutput {
   const enableMapRelief = options.enableMapRelief ?? true;
   const showSafeZoneOverlay = options.showSafeZoneOverlay ?? false;
-  const fps = scene.fps ?? TOKENS.timing.fps;
+  const fps =
+    options.fpsOverride && options.fpsOverride > 0
+      ? options.fpsOverride
+      : (scene.fps ?? TOKENS.timing.fps);
 
   const frame = evaluateSceneAtTime(scene, timeSec, fps);
   const width = scene.width ?? TOKENS.canvas.width;
