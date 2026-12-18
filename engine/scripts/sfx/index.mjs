@@ -7,6 +7,18 @@ import { BOMBER_SQUADRON_CLIP } from './bomberSquadron.mjs';
 import { ARTILLERY_IMPACT_CLIP } from './artilleryImpact.mjs';
 import { ZIMMERMANN_TELEGRAM_BGM_CLIP } from './zimmermannTelegramBgm.mjs';
 import { WARSAW_AIRLIFT_BGM_CLIP } from './warsawAirliftBgm.mjs';
+import { GREAT_HEDGE_BGM_CLIP } from './greatHedgeBgm.mjs';
+import { KETTLE_WAR_BGM_CLIP } from './kettleWarBgm.mjs';
+import { QILIN_GIRAFFE_BGM_CLIP } from './qilinGiraffeBgm.mjs';
+import { LOBSTER_WAR_BGM_CLIP } from './lobsterWarBgm.mjs';
+import { PERSIAN_ROYAL_ROAD_BGM_CLIP } from './persianRoyalRoadBgm.mjs';
+import { NEPAL_CARRIED_CARS_BGM_CLIP } from './nepalCarriedCarsBgm.mjs';
+import { BRITAIN_WINDOW_TAX_BGM_CLIP } from './britainWindowTaxBgm.mjs';
+import { MOROCCO_US_TREATY_BGM_CLIP } from './moroccoUsTreatyBgm.mjs';
+import { WHISKY_WAR_BGM_CLIP } from './whiskyWarBgm.mjs';
+import { EMU_WAR_BGM_CLIP } from './emuWarBgm.mjs';
+import { ST_LOUIS_MARATHON_BGM_CLIP } from './stLouisMarathonBgm.mjs';
+import { SAMURAI_ROME_BGM_CLIP } from './samuraiRomeBgm.mjs';
 
 export * from './shared.mjs';
 export * from './historyTensionBgm.mjs';
@@ -16,6 +28,18 @@ export * from './bomberSquadron.mjs';
 export * from './artilleryImpact.mjs';
 export * from './zimmermannTelegramBgm.mjs';
 export * from './warsawAirliftBgm.mjs';
+export * from './greatHedgeBgm.mjs';
+export * from './kettleWarBgm.mjs';
+export * from './qilinGiraffeBgm.mjs';
+export * from './lobsterWarBgm.mjs';
+export * from './persianRoyalRoadBgm.mjs';
+export * from './nepalCarriedCarsBgm.mjs';
+export * from './britainWindowTaxBgm.mjs';
+export * from './moroccoUsTreatyBgm.mjs';
+export * from './whiskyWarBgm.mjs';
+export * from './emuWarBgm.mjs';
+export * from './stLouisMarathonBgm.mjs';
+export * from './samuraiRomeBgm.mjs';
 
 export const WAV_SFX_MODULES = [
   HISTORY_TENSION_BGM_CLIP,
@@ -25,6 +49,18 @@ export const WAV_SFX_MODULES = [
   ARTILLERY_IMPACT_CLIP,
   ZIMMERMANN_TELEGRAM_BGM_CLIP,
   WARSAW_AIRLIFT_BGM_CLIP,
+  GREAT_HEDGE_BGM_CLIP,
+  KETTLE_WAR_BGM_CLIP,
+  QILIN_GIRAFFE_BGM_CLIP,
+  LOBSTER_WAR_BGM_CLIP,
+  PERSIAN_ROYAL_ROAD_BGM_CLIP,
+  NEPAL_CARRIED_CARS_BGM_CLIP,
+  BRITAIN_WINDOW_TAX_BGM_CLIP,
+  MOROCCO_US_TREATY_BGM_CLIP,
+  WHISKY_WAR_BGM_CLIP,
+  EMU_WAR_BGM_CLIP,
+  ST_LOUIS_MARATHON_BGM_CLIP,
+  SAMURAI_ROME_BGM_CLIP,
 ];
 
 export const WAV_SFX_REGISTRY = Object.fromEntries(

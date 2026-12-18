@@ -77,24 +77,17 @@ All other `242` countries resolve by `isoA3`, `isoA2`, `name`, or Natural Earth 
 
 ---
 
-## 4. Faction Palette & Custom Historical Borders
+## 4. Projection, Rendering & Lookup API (`src/map/index.ts`)
 
-### Recommended Faction Tokens (`TOKENS.colors`)
-- **Allied / Entente**: `usaPink` (`#E57A9E`), `usaPurple` (`#8D5BA6`), `britainPurple` (`#7E57A4`), `franceBlue` (`#3F6FB5`), `ussrOrange` (`#E07A38`)
-- **Central / Axis Powers**: `axisRed` (`#C93A3A`), `germanyGrey` (`#6B7280`), `italyGreen` (`#5B8C5A`)
-- **Neutral / Other**: `landTan` (`#B8A88A`), `landOlive` (`#98A07D`), `mexicoYellow` (`#E8C547`)
-
-### Custom Historical Borders (`customRegions: MapCustomRegion[]`)
-When historical borders differ from modern country polygons (e.g., 1944 German-occupied Europe, 1914 Austria-Hungary, Partitioned Poland, Confederate States), supply `customRegions`:
-- `points`: `Array<[number, number]>` in `[lat, lon]` degrees (minimum 3 points; auto-closed).
-- `fill`, `stroke`, `strokeWidth`, `opacity`, `label`, `visible`.
-- Drawn inside the same `#map-relief` clipped land relief group so custom territories inherit the same shaded topographic relief as `WORLD_COUNTRIES`.
-
----
-
-## 5. Regenerating the Dataset (`scripts/build_world_map_data.mjs`)
-
-To rebuild `worldCountries.ts` or `worldCities.ts` from Natural Earth 50m GeoJSONs (or add more entries to `HISTORICAL_CITIES_SUPPLEMENT`):
-1. Edit `HISTORICAL_CITIES_SUPPLEMENT` in `scripts/build_world_map_data.mjs`.
-2. Run `agy-node scripts/build_world_map_data.mjs` inside `engine/`.
-3. Verify `agy-node scripts/studio-cli.mjs test`.
+- `latLonToMap(lat, lon)` → `{ x, y }` in `[0..4096]` Web Mercator world space (lat clamped `[-82, 82]`)
+- `mapToLatLon(x, y)` → `{ lat, lon }`
+- `computeViewportTransform(viewport, stageWidth?, stageHeight?)` → `ViewportTransform` (`scale`, `translateX`, `translateY`, `svgTransform`)
+- `worldToStage(pt, vt)` → `{ x, y }` in stage pixels
+- `fitCountries(codes, stageWidth?, stageHeight?, padding?)` → `MapViewport`
+- `buildGreatCircleOrArcPath(fromLatLon, toLatLon, curvature?, segments?)` → `MapPoint[]`
+- `samplePathPointAndAngle(points, t)` → `{ x, y, angleDeg, tangentX, tangentY }`
+- `slicePointsByProgress(points, progress)` → `MapPoint[]`
+- `findCountry(query)`, `resolveCountryRecord(codeOrAlias)`, `listAllCountries()`, `searchCountries(query, limit?)`
+- `findCity(query, countryCodeOrAlias?)`, `getCitiesByCountry(codeOrAlias)`, `searchCities(query, limit?)`
+- `renderMapLayer(node, state?, options?)` → `<g>` layer for `src/engine/renderer.ts`
+- `renderMapSvg(node, state?, options?)` → standalone `<svg>` for Atlas Explorer & unit tests

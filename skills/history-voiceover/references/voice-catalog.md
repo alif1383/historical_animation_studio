@@ -1,8 +1,8 @@
 # Animated History Studio — Voice & Character Casting Catalog (`VOICE_CATALOG.md`)
 
-> **Mandatory Scene Voice Casting Rule**: Before generating narration or dialogue with `skills/history-voiceover` (`scripts/generate_audio.mjs`), always consult this catalog (or query `agy-node scripts/generate_audio.mjs voices --theme <theme> ...`) to cast voices matching **gender**, **ageGroup**, **roughness**, **pitch**, **energy**, **accentAffinity**, and **historical theme**.
+> **Mandatory Scene Voice Casting Rule**: Before generating narration or dialogue with `skills/history-voiceover` (`scripts/generate_audio.mjs`), always consult this catalog (mirrored at `skills/history-voiceover/references/voice-catalog.md`, or query `agy-node scripts/generate_audio.mjs voices --theme <theme> ...`) to cast voices matching **gender**, **ageGroup**, **roughness**, **pitch**, **energy**, **accentAffinity**, and **historical theme**.
 >
-> All **30** prebuilt Google AI Studio Gemini TTS voices (`VOICE_CATALOG`) and all **34** historical presets (`CHARACTER_VOICE_PRESET_CATALOG`) are exported as typed constants from `engine/src/audio/voices.ts` and `engine/src/audio/soundEngine.ts`.
+> All **30** prebuilt Google AI Studio Gemini TTS voices (`VOICE_CATALOG`) and all **34** historical presets (`CHARACTER_VOICE_PRESET_CATALOG`) are exported as typed constants from [`src/audio/voices.ts`](../src/audio/voices.ts) and [`src/audio/soundEngine.ts`](../src/audio/soundEngine.ts).
 
 ---
 

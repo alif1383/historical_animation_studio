@@ -13,9 +13,36 @@ const IN_PLUGIN_REPO = fs.existsSync(path.join(PLUGIN_ROOT, 'plugin.json'));
 describe('Standalone Runtime, Plugin Manifest & Bundled Vendor Tooling', () => {
   it('registers both showcase scenes in SCENE_REGISTRY and plugin.json has valid metadata', () => {
     const unique = getUniqueRegisteredScenes();
-    expect(unique.map((s) => s.id)).toEqual(['zimmermann-telegram', 'warsaw-airlift-1944']);
+    expect(unique.map((s) => s.id)).toEqual([
+      'zimmermann-telegram',
+      'warsaw-airlift-1944',
+      'great-hedge-of-india-1869',
+      'kettle-war-1784',
+      'qilin-giraffe-1414',
+      'lobster-war-1961',
+      'persian-royal-road-500bc',
+      'nepal-carried-cars-1922',
+      'britain-window-tax-1696',
+      'morocco-us-treaty-1777',
+      'whisky-war-1973',
+      'emu-war-1932',
+      'st-louis-marathon-1904',
+      'samurai-rome-1613',
+    ]);
     expect(SCENE_REGISTRY['zimmermann']).toBeDefined();
     expect(SCENE_REGISTRY['warsaw']).toBeDefined();
+    expect(SCENE_REGISTRY['great-hedge']).toBeDefined();
+    expect(SCENE_REGISTRY['kettle-war']).toBeDefined();
+    expect(SCENE_REGISTRY['qilin-giraffe']).toBeDefined();
+    expect(SCENE_REGISTRY['lobster-war']).toBeDefined();
+    expect(SCENE_REGISTRY['persian-royal-road']).toBeDefined();
+    expect(SCENE_REGISTRY['nepal-carried-cars']).toBeDefined();
+    expect(SCENE_REGISTRY['britain-window-tax']).toBeDefined();
+    expect(SCENE_REGISTRY['morocco-us-treaty']).toBeDefined();
+    expect(SCENE_REGISTRY['whisky-war']).toBeDefined();
+    expect(SCENE_REGISTRY['emu-war']).toBeDefined();
+    expect(SCENE_REGISTRY['st-louis-marathon']).toBeDefined();
+    expect(SCENE_REGISTRY['samurai-rome']).toBeDefined();
 
     if (IN_PLUGIN_REPO) {
       const pluginJsonPath = path.join(PLUGIN_ROOT, 'plugin.json');

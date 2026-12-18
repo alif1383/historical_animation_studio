@@ -298,7 +298,31 @@ export type PropKind =
   | 'wax_envelope'
   | 'stamp_banner'
   | 'stat_counter'
-  | 'censor_patch';
+  | 'censor_patch'
+  | 'thorn_hedge'
+  | 'salt_sack'
+  | 'kettle_war_soup_pot'
+  | 'kettle_war_guilders'
+  | 'qilin_giraffe_prop'
+  | 'qilin_scroll'
+  | 'lobster_war_lobster'
+  | 'lobster_war_kangaroo'
+  | 'persian_royal_road_courier'
+  | 'persian_royal_road_daric_pot'
+  | 'nepal_carried_car'
+  | 'nepal_mountain_sign'
+  | 'britain_window_tax_facade'
+  | 'britain_window_tax_ledger'
+  | 'morocco_us_treaty_banner'
+  | 'morocco_us_treaty_ship'
+  | 'whisky_war_bottle'
+  | 'whisky_war_island_sign'
+  | 'emu_war_emu'
+  | 'emu_war_truck'
+  | 'st_louis_marathon_car'
+  | 'st_louis_marathon_tonic'
+  | 'samurai_rome_galleon'
+  | 'samurai_rome_scroll';
 
 export interface PropNode extends BaseSceneNode {
   type: 'prop';
